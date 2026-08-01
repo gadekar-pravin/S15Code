@@ -156,6 +156,13 @@ Useful flags: `--offline`, `--respond-as ui`, `--principal tenant/project/user`,
 `--otel-endpoint http://127.0.0.1:4318/v1/traces`, `--config-dir`, `--label`,
 `--live-embeddings`.
 
+**Recorded results live in [EVIDENCE.md](EVIDENCE.md)** — mode, gateway URL, budget
+and every check line for the runs behind the current ladder, with the commands to
+regenerate them. `proofs/out/` stays gitignored: those artefacts carry per-call
+ledger rows. Note `p1` defaults to `--base-url` port **8112** while the gateway is
+on **8111**; omit the flag and it silently simulates while still printing
+`ALL CHECKS PASSED`.
+
 ## Observability
 
 `s15code.telemetry.export_run` turns a journal into spans through the real OTel
