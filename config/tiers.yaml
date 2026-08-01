@@ -25,12 +25,22 @@ default_tier: standard
 #   rung      provider    model                    $/Mtok in/out  latency  answered
 #   economy   groq        openai/gpt-oss-120b      0.15 / 0.75    0.74 s   yes
 #   standard  gemini      gemini-3.1-flash-lite    0.25 / 1.50    1.24 s   yes
-#   frontier  github      openai/gpt-4.1           2.00 / 8.00    2.88 s   yes
+#   frontier  openai      gpt-5.6-terra            2.00 / 12.00   2.23 s   yes
+#
+# The frontier rung moved on 2026-08-01. It was github / openai/gpt-4.1 at
+# 2.00 / 8.00, measured at 2.88 s — until GitHub Models entered its retirement
+# brownout and the endpoint began answering HTTP 410, which is not a thing config
+# can route around. OpenAI is now a provider in its own right in glc_v4 rather
+# than a vendor prefix on someone else's model name.
+#
+# gpt-5.6-LUNA is the obvious-looking choice and the wrong one: at 0.20 / 1.20 it
+# is cheaper per token than the STANDARD rung, so it inverts the ladder. Luna is
+# OpenAI's cheap tier; terra is the dear one. See config/pricing.yaml.
 #
 # Input rate, output rate and latency all rise monotonically along the ladder,
 # which is what makes "one rung down" unambiguous. Projected worst-case cost per
-# call (the number admission actually uses) is $0.000564 / $0.002161 / $0.044768
-# — a 79x spread across the ladder, where the same-model ladder managed 5x.
+# call (the number admission actually uses) is $0.000564 / $0.002161 / $0.061152
+# — a 108x spread across the ladder, where the same-model ladder managed 5x.
 #
 # Two facts worth keeping, both learned the hard way:
 #
@@ -83,13 +93,22 @@ tiers:
 
   frontier:
     request:
-      provider: github
-      model: openai/gpt-4.1
-      # gpt-4.1 has no thinking channel to switch off, so the dial is left
-      # alone here rather than sent and ignored.
+      provider: openai
+      model: gpt-5.6-terra
+      # No `temperature` and no `reasoning`, and neither omission is an oversight.
+      #
+      # MEASURED 2026-08-01: gpt-5.6-terra answers `temperature: 0` with HTTP 400
+      # `unsupported_value` — "Only the default (1) value is supported". So this
+      # rung cannot be made deterministic, and declaring 0 here would only state
+      # an intent the model discards. glc_v4 now omits the field for this family
+      # rather than 400ing on every call.
+      #
+      # It does not need `reasoning: "off"` either: unlike the economy rung it
+      # does not think by default. Measured at max_tokens 512 with no dial it
+      # returned 447 characters in 110 output tokens and stopped at end_turn, not
+      # max_tokens — no reasoning channel ate the budget.
       max_tokens: 4096
-      temperature: 0
-    price_model: openai/gpt-4.1
+    price_model: gpt-5.6-terra
     projected_input_tokens: 6000
     projected_output_tokens: 2000
 
