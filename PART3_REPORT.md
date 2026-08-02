@@ -71,6 +71,9 @@ span.
   60-call admission limit.
 - This attack tests a runaway loop. The separate provider-overrun unit test
   covers a provider that reports more tokens than requested.
+- The journal orders events but does not timestamp every event. Non-provider
+  span timings are synthesized, so the trace supports hierarchy, attribution,
+  token/cost, and refusal claims, not planner or node latency analysis.
 - Local Jaeger uses in-memory storage, so the trace URL is ephemeral. The
   gitignored proof artifact retains the fetched backend payload.
 
@@ -86,7 +89,7 @@ cd ../glc_v4
 
 ```bash
 cd ../glc_v4
-env GLC_OTEL_CAPTURE_CONTENT=0 uv run glc serve
+env GLC_OTEL_CAPTURE_CONTENT=0 S15_OTEL_CAPTURE_CONTENT=0 uv run glc serve
 ```
 
 Then, from `S15Code`, run the deterministic gate and live proof:

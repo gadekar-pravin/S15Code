@@ -1,8 +1,13 @@
-# Part 2 Work Status
+# Part 2 Work Status — Historical Completion Snapshot
 
 Checkpoint: 2026-08-02 (Asia/Kolkata)
 
-## Current State
+This file preserves the state at the end of Part 2. Part 1 later reran the full
+repository suite with 280 passing tests and consolidated the current cross-part
+validation in `PART1_REPORT.md`; the measurements below remain the sole valid
+Part 2 results.
+
+## Checkpoint State
 
 Part 2 is measured and documented using one valid live experiment. The frozen
 30-task SaaS incident-triage workload remains in
@@ -90,9 +95,11 @@ unmodified raw artifact is retained for audit only as:
 
 `proofs/out/p1_cost_per_task_incident_triage_final_invalid_glm47.json`
 
-This cleanup is limited to Part 2. The root `config/evals.yaml` and unrelated
-historical claims in `EVIDENCE.md` remain unchanged. Part 2 reproduction must
-always pass `--config-dir proofs/config/incident_triage_latest_20260802`.
+At this checkpoint, cleanup was limited to Part 2: the root `config/evals.yaml`
+and unrelated historical claims in `EVIDENCE.md` were unchanged. Later Part 1
+documentation labeled the current and historical evidence explicitly. Part 2
+reproduction must always pass
+`--config-dir proofs/config/incident_triage_latest_20260802`.
 
 ## Final Validation
 
@@ -106,5 +113,5 @@ always pass `--config-dir proofs/config/incident_triage_latest_20260802`.
 - The invalid artifact retained the same SHA-256 checksum across its rename.
 - The port-8111 gateway is stopped.
 
-All files remain unstaged and uncommitted. `AGENTS.md` and `.gitignore` remain
-untouched.
+At this checkpoint, all files were unstaged and uncommitted. `AGENTS.md` and
+`.gitignore` were untouched.

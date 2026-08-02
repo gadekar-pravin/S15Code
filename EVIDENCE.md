@@ -1,6 +1,8 @@
 # Evidence — live routing, budgets, and traces
 
-Recorded **2026-08-01**, against a live `glc_v4` gateway at `http://127.0.0.1:8111`.
+Contains live evidence recorded **2026-08-01** and **2026-08-02** against a
+`glc_v4` gateway at `http://127.0.0.1:8111`; each section identifies the run it
+uses and whether that run is current assignment evidence or historical context.
 
 This file exists because `proofs/out/` is gitignored and stays that way: those JSON
 artefacts carry per-call ledger rows, which the workspace rules place on the
@@ -42,8 +44,9 @@ See [PART1_REPORT.md](PART1_REPORT.md) for the full captures, screenshots,
 commands, and the limitation that non-provider span timings are synthesized
 from journal sequence rather than measured timestamps.
 
-The remaining sections below preserve the earlier 2026-08-01 frontier-migration
-audit. They are historical context, not the assignment's current measurement.
+Sections below state their status individually. The assignment-specific Part 3
+section remains valid 2026-08-02 evidence; the frontier-migration material and
+the GLM-judged p1 runs are preserved as 2026-08-01 historical context.
 
 ---
 
@@ -159,7 +162,7 @@ Spend: **$0.0047**.
 
 ---
 
-## p3 — adversarial budget · live · **ALL CHECKS PASS**
+## p3 — adversarial budget · live · **19/19 PASS**
 
 ```bash
 uv run python proofs/p3_denial_of_wallet.py \
