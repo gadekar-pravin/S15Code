@@ -1,0 +1,143 @@
+{
+  "proof": "p2_budget_holds",
+  "ok": true,
+  "mode": "live",
+  "mode_detail": {
+    "base_url": "http://127.0.0.1:8111"
+  },
+  "arguments": {
+    "task": "Explain how a write-ahead log enables crash recovery, including the ordering invariant and what recovery does after a crash. Answer in two concise paragraphs.",
+    "budget": 0.001,
+    "principal": "you/incident-triage-part1",
+    "respond_as": "text",
+    "otel_endpoint": "http://127.0.0.1:4318/v1/traces"
+  },
+  "economics": {
+    "directory": "proofs/config/incident_triage_latest_20260802",
+    "currency": "USD",
+    "tier_order": [
+      "economy",
+      "standard",
+      "frontier"
+    ],
+    "default_tier": "standard",
+    "tier_models": {
+      "economy": "deepseek/deepseek-v4-flash-0731",
+      "standard": "gemini-3.5-flash-lite",
+      "frontier": "gpt-5.6-terra"
+    },
+    "default_budget": 0.05,
+    "thresholds": {
+      "downgrade_at": 0.5,
+      "refuse_at": 0.9,
+      "headroom_fraction": 0.02,
+      "reserve_fraction": 0.2,
+      "max_calls_per_run": 60,
+      "max_calls_per_node": 6
+    }
+  },
+  "facts": {
+    "declared": "ceiling 0.00100000  spent 0.00006588  calls 1  downgrades 1  branches 0  refusals 0  tiers economy",
+    "generous": "ceiling 1.14660000  spent 0.00360500  calls 1  downgrades 0  branches 0  refusals 0  tiers frontier",
+    "tight": "ceiling 0.04984375  spent 0.00010610  calls 1  downgrades 1  branches 0  refusals 0  tiers standard",
+    "impossible": "ceiling 0.00000020  spent 0.00000000  calls 0  downgrades 0  branches 0  refusals 1  tiers -",
+    "currency": "USD",
+    "ladder": "economy < standard < frontier",
+    "models charged": [
+      "deepseek/deepseek-v4-flash-0731",
+      "gemini-3.5-flash-lite",
+      "gpt-5.6-terra"
+    ],
+    "trace ids": [
+      "2355eeb77dc8d4c4025e48dab3be759a",
+      "1ff2cb485d471266aceedbe58c1e9ea3",
+      "47fd01ae90bde6b427e5488013f7f53f",
+      "ce0ca6a5b095850ab6206f45d05b7ed1"
+    ],
+    "transport failures": "0 (gateway errors; no tokens reported, so not charged)"
+  },
+  "checks": [
+    {
+      "claim": "no run spends past its ceiling",
+      "ok": true,
+      "observed": "0 breaches"
+    },
+    {
+      "claim": "a tight allowance downgrades the tier the node asked for",
+      "ok": true,
+      "observed": "1 downgrades, 0 branches, requested ['frontier'] -> charged ['standard']"
+    },
+    {
+      "claim": "an unaffordable ceiling refuses instead of overspending",
+      "ok": true,
+      "observed": "0 calls, 1 refusals, spent 0.0"
+    },
+    {
+      "claim": "every provider call that returned is metered",
+      "ok": true,
+      "observed": "3 calls, all charged"
+    },
+    {
+      "claim": "the declared budget produced a metered run",
+      "ok": true,
+      "observed": "1 calls, spent 0.00006588"
+    },
+    {
+      "claim": "all four captures retain a strictly ordered event trace",
+      "ok": true,
+      "observed": "four event tapes ordered by unique sequence"
+    },
+    {
+      "claim": "every captured run has one unique trace id",
+      "ok": true,
+      "observed": [
+        "2355eeb77dc8d4c4025e48dab3be759a",
+        "1ff2cb485d471266aceedbe58c1e9ea3",
+        "47fd01ae90bde6b427e5488013f7f53f",
+        "ce0ca6a5b095850ab6206f45d05b7ed1"
+      ]
+    },
+    {
+      "claim": "each trace cost equals its run ledger",
+      "ok": true,
+      "observed": "four trace totals match four ledgers"
+    },
+    {
+      "claim": "every served tier used its configured model",
+      "ok": true,
+      "observed": [
+        "deepseek/deepseek-v4-flash-0731",
+        "gemini-3.5-flash-lite",
+        "gpt-5.6-terra"
+      ]
+    },
+    {
+      "claim": "every successful paid run retained its final answer",
+      "ok": true,
+      "observed": "declared, generous and tight answers captured"
+    },
+    {
+      "claim": "the refused run retained an explicit empty final answer",
+      "ok": true,
+      "observed": "status=failed, answer_chars=0"
+    },
+    {
+      "claim": "prompt and completion capture remains disabled",
+      "ok": true,
+      "observed": "no captured content in any of four traces"
+    },
+    {
+      "claim": "all four traces were fetched back from Jaeger by id",
+      "ok": true,
+      "observed": "four backend round trips succeeded"
+    }
+  ],
+  "redaction": {
+    "dropped": [
+      "detail"
+    ],
+    "why": "per-call ledger rows, journal events, answers and backend traces are never committed",
+    "source": "proofs/out/p2_budget_holds_incident_triage_part1.json",
+    "source_sha256": "378dbf14c893c8bcf020447362b8b6c3d4f6c0973f8554fd34feeea1d463f464"
+  }
+}

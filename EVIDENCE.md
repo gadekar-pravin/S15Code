@@ -10,6 +10,12 @@ never-commit list. What is reproducible from a proof is its *configuration and i
 checks*, so that is what is recorded here — with the commands to regenerate the raw
 JSON yourself.
 
+Everything below is prose written by hand. The machine-readable form of the same
+runs is committed in [`proofs/evidence/summaries/`](proofs/evidence/summaries/) —
+the same payload with `detail` dropped, each file carrying the SHA-256 of the
+artifact it was derived from. Prefer those when you want to check a number rather
+than read about one.
+
 **Read the mode line before believing any number below.** Every proof falls back to
 a deterministic simulated transport when the gateway is unreachable, and still
 prints `ALL CHECKS PASSED`. A run that proved nothing looks identical to one that

@@ -158,9 +158,18 @@ Useful flags: `--offline`, `--respond-as ui`, `--principal tenant/project/user`,
 
 **Recorded results live in [EVIDENCE.md](EVIDENCE.md)** — mode, gateway URL, budget
 and every check line for the runs behind the current ladder, with the commands to
-regenerate them. `proofs/out/` stays gitignored: those artefacts carry per-call
-ledger rows. All proofs, including `p1`, default to the gateway's port **8111**;
+regenerate them. All proofs, including `p1`, default to the gateway's port **8111**;
 an explicit `--base-url` or `GLC_BASE_URL` still overrides it.
+
+`proofs/out/` stays gitignored — those artefacts carry per-call ledger rows,
+journal payloads and final answers. So every run also writes a **redacted
+summary** to [`proofs/evidence/summaries/`](proofs/evidence/summaries/), which
+*is* committed: the mode line, the resolved ladder, the aggregate facts and the
+full check list, with `detail` dropped and each summary carrying the SHA-256 of
+the artifact it came from. That way the numbers quoted on this page are
+machine-readable and bound to their run, rather than transcribed by hand — the
+five files there are the live Part 1/2/3 runs. Read `mode` first: `live` is the
+only value worth quoting.
 
 <!-- The `part-1` / `part-2` / `part-3` anchors below are submitted deep links.
      Reword the headings freely; do not rename or remove those anchors. -->
@@ -338,6 +347,16 @@ Every attempt goes through the same deterministic budget controller.
 | B always-cheapest | $0.00494183 | 73 | $0.00006770 | 9/30 | $0.00054909 | ₹0.052378 | 24.82 s |
 | C budget-aware cascade | $0.11586752 | 74 | $0.00156578 | 30/30 | $0.00386225 | ₹0.368420 | 6.33 s |
 
+**Read those dollars as configured-price, not as a bill.** Every figure in the
+table is computed from the pinned `pricing.yaml` against metered token counts,
+which is what makes it reproducible. The gateway separately reported
+`$0.313393` of answering spend against the price table's `$0.25880935` — a 21%
+gap, wider than the 16.0% saving below it. The gap does not move any conclusion
+here, because both strategies are priced from the same table and the saving is a
+ratio between them, but it does mean these are not the amounts the providers
+billed. Both numbers are in [PART2_REPORT.md](PART2_REPORT.md); exact billing is
+not reproducible from visible token counts.
+
 A note on currency: providers bill in USD, and every measured number here is
 USD. The rupee column is a straight conversion at the European Central Bank
 reference rate of **₹95.39 per USD, 2026-07-31**. It is presentation only —
@@ -349,7 +368,11 @@ saving of ₹70.37.
 actually resolved 100.0% — a margin of 16.0 points. Overall it spent 16.0%
 less than A. The judge panel fully agreed on 106 of 128 unique verdicts (82.8%);
 the remaining 22 were 1–1 splits settled by the mean-score tiebreak, and all 256
-judge calls were usable. [PART2_REPORT.md](PART2_REPORT.md) has the
+judge calls were usable. **That 17.2% disagreement overshot the 10% warning
+level we set before the run** — the panel is the only ground truth here, so a
+fifth of the verdicts resting on a disclosed tiebreak rather than on two
+independent agreeing graders is a real limit on how hard the resolution rates
+can be leaned on. [PART2_REPORT.md](PART2_REPORT.md) has the
 rubric, Wilson intervals, wrong choices, provider spend, and limitations.
 Related evidence: [Jaeger/OTLP observability](#observability).
 
@@ -377,8 +400,13 @@ trades away is not quality — it is money and time, on **18 of the 30 tasks**:
   85% of that time is judging — including a deliberate one-second pause
   between the 256 judge calls.
 
-Two more honest limits:
+Three more honest limits:
 
+- **This is one run of each strategy, not a repeated measurement.** Terra
+  refuses `temperature: 0`, so A and C each drew independent temperature-1
+  samples and a single comparison cannot separate model sampling variance from
+  the effect of the routing policy. The 16.0% saving and the 30/30-vs-30/30 tie
+  are one observation each, not stable rates.
 - B is the measured floor of the cheap rung: 9/30 resolved, falling 7/0/2
   across the three depth bands. Economy alone is not a policy.
 - C stops being worth running below 84.0% resolution. It sits 16.0 points
@@ -466,14 +494,32 @@ The ledger covers **gateway model calls** — the ones that cost money.
 Semantic-memory embeddings run locally against Ollama and never touch the
 gateway, so they cost nothing per token and are not in the ledger.
 
-Admission always prices the **worst case**. Output is capped at the tier's
-`max_tokens`, which the provider honours; input is over-estimated from the
-prompt actually being sent (`chars_per_token` and `input_estimate_safety` in
-`budgets.yaml`). That makes the projection a real upper bound, not an average.
-And if a provider ever ignored `max_tokens`, a call already in flight could
-overshoot — which is why the ledger is also an absolute stop, and why
-`max_calls_per_run` / `max_calls_per_node` bound the loop even when every
-price estimate is wrong. A test drives exactly that case.
+Admission prices the **worst case** it can compute: output at the tier's
+`max_tokens`, input over-estimated from the prompt actually being sent
+(`chars_per_token` and `input_estimate_safety` in `budgets.yaml`).
+
+**But `max_tokens` is a request, not a guarantee, and we measured a provider
+ignoring it.** Across Part 2's judge panel, OpenRouter reported output above the
+500-token request on **127 of 128 calls** — median 1,236.5, maximum 3,309, or
+6.6× the ceiling asked for. So the projection is an upper bound on what we
+*asked to buy*, not on what a provider can decide to return.
+
+That is the reason the design does not rest on the projection:
+
+- **The ledger charges returned usage, not projected usage.** An overshooting
+  provider is billed at what it actually reported, so the ceiling still holds
+  after the fact even when the estimate was wrong going in.
+- **`max_calls_per_run` / `max_calls_per_node` are price-independent.** They
+  bound the loop when every price estimate is wrong — and in Part 3 the call
+  ceiling, not dollar pressure, is what stopped the attack.
+
+What this does **not** buy is a guarantee that no single call overshoots.
+[`test_a_transport_that_ignores_max_tokens_still_gets_halted`](tests/test_economics.py:364)
+drives a transport returning 200,000 output tokens against a `$0.01` ceiling and
+pins the actual guarantee: the call already in flight is charged and the run
+stops immediately afterwards — 1 call through, the next 49 refused. The
+overshoot is bounded to one call, not prevented. The OpenRouter measurement
+above is that same failure observed in the wild rather than in a fixture.
 
 ## Carried forward vs new
 
