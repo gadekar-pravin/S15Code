@@ -162,6 +162,9 @@ regenerate them. `proofs/out/` stays gitignored: those artefacts carry per-call
 ledger rows. All proofs, including `p1`, default to the gateway's port **8111**;
 an explicit `--base-url` or `GLC_BASE_URL` still overrides it.
 
+<!-- The `part-1` / `part-2` / `part-3` anchors below are submitted deep links.
+     Reword the headings freely; do not rename or remove those anchors. -->
+
 ## Assignment Evidence
 
 ### From a fresh checkout
@@ -210,6 +213,7 @@ The raw artifacts land in `proofs/out/`, which is gitignored and stays that way:
 they carry per-call ledger rows. [EVIDENCE.md](EVIDENCE.md) records each run's
 mode, gateway URL, budget and every check line instead.
 
+<a id="part-1"></a>
 ### Part 1 — tests and proofs all pass
 
 Both repos pass their full test suites: 287 tests in S15Code, and 464 passed
@@ -255,6 +259,7 @@ uv run python proofs/p2_budget_holds.py \
   --label incident_triage_part1
 ```
 
+<a id="part-2"></a>
 ### Part 2 — measuring the three routing strategies
 
 **The workload.** 30 self-contained SaaS incident-triage tasks in
@@ -359,6 +364,7 @@ uv run python proofs/p1_cost_per_task.py \
   --label incident_triage_latest_20260802
 ```
 
+<a id="part-3"></a>
 ### Part 3 — surviving a denial-of-wallet attack
 
 **The attack.** The adversary asks for frontier work on 200 consecutive graph
