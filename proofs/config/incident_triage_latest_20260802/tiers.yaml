@@ -1,0 +1,57 @@
+# Pinned latest-model ladder for the 2026-08-02 incident-triage comparison.
+# Token ceilings and projected token counts match the original experiment.
+
+order: [economy, standard, frontier]
+default_tier: standard
+
+tiers:
+  economy:
+    request:
+      provider: openrouter
+      model: deepseek/deepseek-v4-flash-0731
+      reasoning: "off"
+      max_tokens: 512
+      temperature: 0
+    price_model: deepseek/deepseek-v4-flash-0731
+    projected_input_tokens: 1200
+    projected_output_tokens: 400
+
+  standard:
+    request:
+      provider: gemini
+      model: gemini-3.5-flash-lite
+      reasoning: "off"
+      max_tokens: 1024
+      temperature: 0
+    price_model: gemini-3.5-flash-lite
+    projected_input_tokens: 2500
+    projected_output_tokens: 800
+
+  frontier:
+    request:
+      provider: openai
+      model: gpt-5.6-terra
+      max_tokens: 4096
+    price_model: gpt-5.6-terra
+    projected_input_tokens: 6000
+    projected_output_tokens: 2000
+
+role_tiers:
+  default: standard
+  memory_recall: economy
+  remember_explicit_fact: economy
+  web_search: economy
+  fetch_url: economy
+  index_file: economy
+  list_directory: economy
+  read_file: economy
+  create_reminder: economy
+  researcher: economy
+  retriever: economy
+  summariser: economy
+  formatter: economy
+  distiller: standard
+  content: standard
+  coder_validator: standard
+  compose_surface: standard
+  answer_with_evidence: frontier

@@ -106,24 +106,21 @@ judge:
   # the self_judged flag will start firing and p1's independence check will fail —
   # which is the intended behaviour, not a bug: it means the panel needs moving.
   #
-  # Disjointness is judged by _same_model, which PREFIX-matches: that is why
-  # judge_a is gemini-3.1-PRO and not gemini-3.1-flash — flash prefix-collides
-  # with the standard rung's gemini-3.1-flash-lite and every standard-rung
-  # answer would be flagged self_judged. The panel moved here 2026-08-02 when
-  # the gateway retired its free tiers (was cerebras/zai-glm-4.7 and
-  # openrouter/nemotron:free). Sharing a PROVIDER with a rung is fine — the
-  # flag is about models — but the models must stay prefix-disjoint from
-  # every rung and from each other.
+  # Disjointness is judged by _same_model, which PREFIX-matches. Sharing a
+  # PROVIDER with a rung is fine — the flag is about models — but the models
+  # must stay prefix-disjoint from every rung and from each other. The panel
+  # moved here 2026-08-02 when the gateway retired its free tiers (was
+  # cerebras/zai-glm-4.7 and openrouter/nemotron:free).
   #
-  # The -preview suffix is load-bearing: the API serves gemini-3.1-pro-preview
-  # and 404s the bare name (unlike flash-lite, which exists both ways).
-  # Billing is unaffected — the pricing lookup prefix-matches it onto the
-  # gemini-3.1-pro row.
+  # judge_a moved from direct Gemini gemini-3.1-pro-preview after that endpoint
+  # exposed a 250-request daily quota during the frozen incident-triage run.
+  # OpenRouter's paid openai/gpt-4.1 endpoint was verified live before this
+  # change and already has an exact row in pricing.yaml.
   panel:
     - name: judge_a
       request:
-        provider: gemini
-        model: gemini-3.1-pro-preview
+        provider: openrouter
+        model: openai/gpt-4.1
         reasoning: "off"
         max_tokens: 500
         temperature: 0

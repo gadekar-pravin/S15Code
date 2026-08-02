@@ -163,6 +163,43 @@ ledger rows. Note `p1` defaults to `--base-url` port **8112** while the gateway 
 on **8111**; omit the flag and it silently simulates while still printing
 `ALL CHECKS PASSED`.
 
+## Assignment Evidence
+
+Part 2 uses 30 self-contained SaaS incident-triage tasks. The valid live run
+compared always-frontier (A), economy-with-retries (B), and the content-blind
+economy → standard → frontier cascade (C) under a `$0.083` per-task ceiling.
+DeepSeek V4 Flash, Gemini 3.5 Flash Lite, and Terra answered; Grok 4.5 and
+GPT-5.6 Sol judged.
+
+| Strategy | Spend / calls | Resolved | Cost/resolved |
+|---|---:|---:|---:|
+| A | $0.13800000 / 30 | 30/30 | $0.00460000 |
+| B | $0.00494183 / 73 | 9/30 | $0.00054909 |
+| C | $0.11586752 / 74 | 30/30 | $0.00386225 |
+
+C broke even at 84.0% resolution and observed 100.0%, 16.0 points above the
+threshold. It saved 16.0% versus A overall, but eighteen full cascades cost more
+task-by-task; the preregistered money candidate added $0.00110678 for no quality
+gain. No `A resolved, C unresolved` quality loss occurred. The panel fully
+agreed on 82.8% of unique verdicts, and all 256 judge calls were usable. See
+[PART2_REPORT.md](PART2_REPORT.md) and
+[PART2_WORK_STATUS.md](PART2_WORK_STATUS.md) for the rubric, Wilson intervals,
+wrong choices, provider spend, and limitations. Related evidence:
+[Jaeger/OTLP observability](#observability) and the
+[live adversarial-budget result](EVIDENCE.md#p3--denial-of-wallet--live--66-pass).
+
+Part 2 must use the versioned configuration below; the root judge configuration
+is not the assignment configuration.
+
+```bash
+uv run python proofs/p1_cost_per_task.py \
+  --tasks proofs/tasks/incident_triage.jsonl \
+  --config-dir proofs/config/incident_triage_latest_20260802 \
+  --budget 0.083 --principal you/incident-triage-latest-20260802 \
+  --base-url http://127.0.0.1:8111 \
+  --label incident_triage_latest_20260802
+```
+
 ## Observability
 
 `s15code.telemetry.export_run` turns a journal into spans through the real OTel
