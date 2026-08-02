@@ -48,6 +48,7 @@ from s15code.gateway import GatewayClient  # noqa: E402
 from s15code.runtime import AgentRuntime  # noqa: E402
 
 OUT = Path(__file__).resolve().parent / "out"
+SUMMARIES = Path(__file__).resolve().parent / "evidence" / "summaries"
 DEFAULT_BASE_URL = os.getenv("GLC_BASE_URL", "http://127.0.0.1:8111")
 DEFAULT_TRACE_QUERY_PORT = 16686
 
@@ -313,6 +314,43 @@ def sync(coro) -> Any:
 # --------------------------------------------------------------------------- #
 
 
+def _repo_relative(value: Any) -> Any:
+    """Rewrite absolute paths inside this checkout to repo-relative ones.
+
+    A summary is committed, so it should not carry the home directory of whoever
+    happened to run the proof.
+    """
+    if isinstance(value, str):
+        return value.replace(f"{ROOT}/", "").replace(str(ROOT), ".")
+    if isinstance(value, dict):
+        return {key: _repo_relative(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_repo_relative(item) for item in value]
+    return value
+
+
+def summarise_artifact(payload: dict[str, Any], *, source: str = "", source_sha256: str = "") -> dict[str, Any]:
+    """The committable view of a proof artifact.
+
+    ``detail`` is where every per-call ledger row, journal payload, final answer
+    and fetched backend trace lives, so dropping it is the whole redaction: what
+    remains is the mode line, the arguments, the resolved ladder, the aggregate
+    facts and the check list. That is exactly what a reviewer needs to believe a
+    number without being handed the run's private records.
+
+    ``source_sha256`` binds the summary to the artifact it was derived from, so a
+    transcription error is detectable rather than invisible.
+    """
+    summary = _repo_relative({key: value for key, value in payload.items() if key != "detail"})
+    summary["redaction"] = {
+        "dropped": ["detail"],
+        "why": "per-call ledger rows, journal events, answers and backend traces are never committed",
+        "source": source,
+        "source_sha256": source_sha256,
+    }
+    return summary
+
+
 @dataclass
 class Proof:
     """Collects checks, writes machine-readable JSON, prints a human table."""
@@ -361,7 +399,19 @@ class Proof:
         OUT.mkdir(parents=True, exist_ok=True)
         suffix = f"_{self.args.label}" if self.args.label else ""
         path = OUT / f"{self.name}{suffix}.json"
-        path.write_text(json.dumps(self.payload(), indent=2, default=str), encoding="utf-8")
+        payload = self.payload()
+        path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+
+        # The raw artifact is gitignored, so also write the redacted summary that
+        # can be committed as evidence -- checks and aggregates, no per-call rows.
+        SUMMARIES.mkdir(parents=True, exist_ok=True)
+        summary_path = SUMMARIES / f"{self.name}{suffix}.summary.json"
+        summary = summarise_artifact(
+            payload,
+            source=f"proofs/out/{path.name}",
+            source_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+        )
+        summary_path.write_text(json.dumps(summary, indent=2, default=str), encoding="utf-8")
 
         width = max([len(check["claim"]) for check in self.checks] + [len(key) for key in self.facts] + [10])
         print(f"\n{self.name}  ({self.mode} mode)")
@@ -376,7 +426,8 @@ class Proof:
         for check in self.checks:
             mark = "PASS" if check["ok"] else "FAIL"
             print(f"  [{mark}] {check['claim']:<{width}}  {check['observed']}")
-        print(f"\n  {'ALL CHECKS PASSED' if self.ok else 'FAILED'} -> {path}\n")
+        print(f"\n  {'ALL CHECKS PASSED' if self.ok else 'FAILED'} -> {path}")
+        print(f"  committable summary  -> {summary_path}\n")
         return 0 if self.ok else 1
 
 

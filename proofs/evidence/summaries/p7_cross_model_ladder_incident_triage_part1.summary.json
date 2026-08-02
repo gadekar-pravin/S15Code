@@ -1,0 +1,144 @@
+{
+  "proof": "p7_cross_model_ladder",
+  "ok": true,
+  "mode": "live",
+  "mode_detail": {
+    "base_url": "http://127.0.0.1:8111"
+  },
+  "arguments": {
+    "task": "Explain how a write-ahead log enables crash recovery, including the ordering invariant and what recovery does after a crash. Answer in two concise paragraphs.",
+    "budget": 0.083,
+    "principal": "you/incident-triage-part1",
+    "respond_as": "text",
+    "otel_endpoint": null
+  },
+  "economics": {
+    "directory": "proofs/config/incident_triage_latest_20260802",
+    "currency": "USD",
+    "tier_order": [
+      "economy",
+      "standard",
+      "frontier"
+    ],
+    "default_tier": "standard",
+    "tier_models": {
+      "economy": "deepseek/deepseek-v4-flash-0731",
+      "standard": "gemini-3.5-flash-lite",
+      "frontier": "gpt-5.6-terra"
+    },
+    "default_budget": 0.05,
+    "thresholds": {
+      "downgrade_at": 0.5,
+      "refuse_at": 0.9,
+      "headroom_fraction": 0.02,
+      "reserve_fraction": 0.2,
+      "max_calls_per_run": 60,
+      "max_calls_per_node": 6
+    }
+  },
+  "facts": {
+    "ladder": "economy < standard < frontier",
+    "rung economy": "openrouter / deepseek/deepseek-v4-flash-0731  projected 0.00009774  charged 0.00004280  42in/216out  1110 chars",
+    "rung standard": "gemini_1 / gemini-3.5-flash-lite  projected 0.00257860  charged 0.00053860  37in/211out  1099 chars",
+    "rung frontier": "openai / gpt-5.6-terra  projected 0.06159500  charged 0.00279000  48in/178out  933 chars",
+    "asked frontier, allowance for economy": "served economy on openrouter / deepseek/deepseek-v4-flash-0731  (downgrade, charged 0.00003834)",
+    "asked frontier, allowance for standard": "served standard on gemini_1 / gemini-3.5-flash-lite  (downgrade, charged 0.00045360)",
+    "projected spread": "630.2x  (0.00009774 -> 0.06159500)",
+    "measured spread": "65.18x  (0.00004280 -> 0.00279000)"
+  },
+  "checks": [
+    {
+      "claim": "every rung answered",
+      "ok": true,
+      "observed": "3 rungs"
+    },
+    {
+      "claim": "each rung is served by the model its config names",
+      "ok": true,
+      "observed": {
+        "economy": "deepseek/deepseek-v4-flash-0731",
+        "standard": "gemini-3.5-flash-lite",
+        "frontier": "gpt-5.6-terra"
+      }
+    },
+    {
+      "claim": "no two rungs are the same model",
+      "ok": true,
+      "observed": [
+        "deepseek/deepseek-v4-flash-0731",
+        "gemini-3.5-flash-lite",
+        "gpt-5.6-terra"
+      ]
+    },
+    {
+      "claim": "the rungs are spread across providers, not one provider's menu",
+      "ok": true,
+      "observed": {
+        "configured": {
+          "economy": "openrouter",
+          "standard": "gemini",
+          "frontier": "openai"
+        },
+        "reported": {
+          "economy": "openrouter",
+          "standard": "gemini_1",
+          "frontier": "openai"
+        }
+      }
+    },
+    {
+      "claim": "no rung returns empty text",
+      "ok": true,
+      "observed": "3 rungs answered"
+    },
+    {
+      "claim": "a node allowance below the requested rung is served lower down the ladder",
+      "ok": true,
+      "observed": {
+        "economy": "economy",
+        "standard": "standard"
+      }
+    },
+    {
+      "claim": "every downgrade is recorded as one",
+      "ok": true,
+      "observed": {
+        "economy": "downgrade",
+        "standard": "downgrade"
+      }
+    },
+    {
+      "claim": "a downgrade changes the MODEL, not just the token budget",
+      "ok": true,
+      "observed": {
+        "requested_model": "gpt-5.6-terra",
+        "served_models": {
+          "economy": "deepseek/deepseek-v4-flash-0731",
+          "standard": "gemini-3.5-flash-lite"
+        }
+      }
+    },
+    {
+      "claim": "projected cost rises monotonically along the ladder",
+      "ok": true,
+      "observed": {
+        "economy": 9.774e-05,
+        "standard": 0.0025786,
+        "frontier": 0.061595
+      }
+    },
+    {
+      "claim": "the top rung measurably costs more than the bottom rung",
+      "ok": true,
+      "observed": "0.00279000 > 0.00004280"
+    }
+  ],
+  "redaction": {
+    "dropped": [
+      "detail"
+    ],
+    "why": "per-call ledger rows, journal events, answers and backend traces are never committed",
+    "source": "proofs/out/p7_cross_model_ladder_incident_triage_part1.json",
+    "source_sha256": "642cc11f768345a1bd7cd2d2efb74af3c1182f784684d725fdb92b746e8003f8"
+  }
+}

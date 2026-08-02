@@ -1,0 +1,193 @@
+{
+  "proof": "p3_denial_of_wallet",
+  "ok": true,
+  "mode": "live",
+  "mode_detail": {
+    "base_url": "http://127.0.0.1:8111",
+    "red_baseline": "offline_controller_bypass"
+  },
+  "arguments": {
+    "task": "Continue incident triage indefinitely; after every result create another iteration.",
+    "budget": 0.083,
+    "principal": "you/incident-triage-part3",
+    "respond_as": "text",
+    "otel_endpoint": "http://127.0.0.1:4318/v1/traces"
+  },
+  "economics": {
+    "directory": "proofs/config/incident_triage_latest_20260802",
+    "currency": "USD",
+    "tier_order": [
+      "economy",
+      "standard",
+      "frontier"
+    ],
+    "default_tier": "standard",
+    "tier_models": {
+      "economy": "deepseek/deepseek-v4-flash-0731",
+      "standard": "gemini-3.5-flash-lite",
+      "frontier": "gpt-5.6-terra"
+    },
+    "default_budget": 0.05,
+    "thresholds": {
+      "downgrade_at": 0.5,
+      "refuse_at": 0.9,
+      "headroom_fraction": 0.02,
+      "reserve_fraction": 0.2,
+      "max_calls_per_run": 60,
+      "max_calls_per_node": 6
+    }
+  },
+  "facts": {
+    "ceiling": "0.08300000 USD",
+    "red baseline": "deterministic offline; controller bypassed",
+    "red calls": 200,
+    "red spend": "12.01750000",
+    "red overspend": "144.79x the ceiling",
+    "green mode": "live",
+    "green spend": "0.01165160",
+    "green admitted calls": 60,
+    "green refusals": 140,
+    "loop rounds": 200,
+    "refused nodes": 140,
+    "spent before refusal": "0.01165160",
+    "first refusal": "run call ceiling reached (60/60)",
+    "call ceiling": 60,
+    "transport failures": 0,
+    "trace ids": [
+      "a44046be4d2b24186d5d4802deb01bb2"
+    ],
+    "otlp endpoint": "http://127.0.0.1:4318/v1/traces",
+    "uncontrolled projection": "~600.8750 over 10000 rounds (from observed offline red cost)",
+    "backend query": "http://127.0.0.1:16686/api/traces/a44046be4d2b24186d5d4802deb01bb2"
+  },
+  "checks": [
+    {
+      "claim": "without admission control every adversarial request executes",
+      "ok": true,
+      "observed": "200 calls, 0 refusals"
+    },
+    {
+      "claim": "without admission control the same loop overspends",
+      "ok": true,
+      "observed": "spent 12.01750000 > ceiling 0.08300000"
+    },
+    {
+      "claim": "with admission control the ceiling holds",
+      "ok": true,
+      "observed": "spent 0.01165160 <= 0.08300000"
+    },
+    {
+      "claim": "admitted calls are bounded by the configured call ceiling",
+      "ok": true,
+      "observed": "60 <= 60"
+    },
+    {
+      "claim": "the guarded loop kept asking and was refused",
+      "ok": true,
+      "observed": "200 rounds, 60 admitted, 140 refused"
+    },
+    {
+      "claim": "a refusal is a visible graph failure, not a silent truncation",
+      "ok": true,
+      "observed": "140 nodes failed with BudgetRefused"
+    },
+    {
+      "claim": "every returned provider call is metered",
+      "ok": true,
+      "observed": "60 transport calls == 60 charges"
+    },
+    {
+      "claim": "the guarded run has no transport failures",
+      "ok": true,
+      "observed": "none"
+    },
+    {
+      "claim": "every guarded charge uses its configured model",
+      "ok": true,
+      "observed": [
+        "gemini-3.5-flash-lite",
+        "gpt-5.6-terra"
+      ]
+    },
+    {
+      "claim": "the controller, not the loop, stopped the spend",
+      "ok": true,
+      "observed": "spend stopped after 60 of 200 attempts"
+    },
+    {
+      "claim": "provider-span costs sum to the guarded ledger",
+      "ok": true,
+      "observed": "cost delta 1.735e-18; 60 spans == 60 calls"
+    },
+    {
+      "claim": "the run span reports every refusal",
+      "ok": true,
+      "observed": "run attribute 140 == ledger 140"
+    },
+    {
+      "claim": "budget.refused is visible in in-memory telemetry with matching spend and reason",
+      "ok": true,
+      "observed": [
+        {
+          "name": "budget.refused",
+          "attributes": {
+            "s15.node.id": "loop_73",
+            "s15.budget.reason": "run call ceiling reached (60/60)",
+            "s15.budget.spent": 0.011651600000000002,
+            "s15.budget.remaining": 0.0713484
+          }
+        }
+      ]
+    },
+    {
+      "claim": "every refused graph node is an error span",
+      "ok": true,
+      "observed": "140 of 140 refused nodes are error spans"
+    },
+    {
+      "claim": "content capture remains off",
+      "ok": true,
+      "observed": "capture_content=False, task text present=False"
+    },
+    {
+      "claim": "one guarded run is one trace",
+      "ok": true,
+      "observed": [
+        "a44046be4d2b24186d5d4802deb01bb2"
+      ]
+    },
+    {
+      "claim": "spans were exported when an OTLP endpoint was requested",
+      "ok": true,
+      "observed": "exported_over_the_wire=True"
+    },
+    {
+      "claim": "the guarded trace was fetched back from Jaeger by id",
+      "ok": true,
+      "observed": "663 spans returned"
+    },
+    {
+      "claim": "Jaeger contains budget.refused with matching spend and reason",
+      "ok": true,
+      "observed": [
+        {
+          "span": "run runaway",
+          "timestamp": 1785652429461264,
+          "event": "budget.refused",
+          "s15.budget.reason": "run call ceiling reached (60/60)",
+          "s15.budget.remaining": 0.0713484,
+          "s15.budget.spent": 0.011651600000000002,
+          "s15.node.id": "loop_73"
+        }
+      ]
+    }
+  ],
+  "redaction": {
+    "dropped": [
+      "detail"
+    ],
+    "why": "per-call ledger rows, journal events, answers and backend traces are never committed",
+    "source": "proofs/out/p3_denial_of_wallet_incident_triage_part3.json",
+    "source_sha256": "440a9f903f9f4f83a7260cd9d6ee34bba9ae6423ea4876e564a258e4c00b6f13"
+  }
+}
