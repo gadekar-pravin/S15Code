@@ -286,6 +286,41 @@ graded by its own model. The `$0.083` per-task ceiling is the cost of the full
 cascade plus 2% headroom ($0.08154916) — big enough that strategy A's single
 frontier call fits, small enough that a fourth cascade rung would not.
 
+**How a verdict is decided.** Both judges grade every answer independently on the
+same prompt — neither sees the other's reply — and each returns one integer 0–4
+per rubric criterion. Each judge's own verdict is then computed the same way
+([`RubricConfig.resolved`](s15code/evals/config.py:152)), floor first:
+
+1. **A per-criterion floor comes before the average.** Any criterion below
+   `min_criterion: 0.5` normalised — a raw score under 2 — fails the answer
+   outright, whatever the mean says. This is what stops a fluent, complete,
+   self-consistent answer to the *wrong* question from passing.
+2. **Then the weighted mean must reach `threshold: 0.75`.** The five criteria
+   weigh 1/1/1/1/2, the double weight going to `meets_expectation`.
+
+The panel itself is a **majority vote — not a veto, and not unanimity**:
+
+| Both judges' votes | Outcome |
+|---|---|
+| 2–0 for resolved | resolved |
+| 0–2 | unresolved |
+| 1–1 split | settled by `tie_break: score` |
+| both replies unparseable | `judge_failed` — `resolved = None` |
+
+On a split the code picks neither judge. It averages their per-criterion scores
+and re-applies the same floor and threshold to that mean, so a split where the
+dissenter was marginal can still resolve and one where it was firmly under does
+not. Setting `tie_break: unresolved` in `evals.yaml` would make the panel a
+strict unanimity rule instead; this run used `score`.
+
+Two failure modes are kept apart deliberately. A rate limit or a restarting
+gateway is a **transport** failure — retried three times with 5 s backoff —
+because the judge never saw the answer. Only a reply that arrives and cannot be
+parsed as a rubric verdict is a **judge** failure, and that yields
+`resolved = None`, counted in neither column: folding it either way would bias
+cost per resolved task. An empty or errored answer is unresolved without spending
+a judge call at all. On this run neither case arose.
+
 **The three strategies.** The routing policy never looks at the incident text;
 it reacts only to the budget and to judge verdicts.
 
@@ -312,8 +347,9 @@ saving of ₹70.37.
 
 **The headline result.** C needed to resolve 84.0% of tasks to break even and
 actually resolved 100.0% — a margin of 16.0 points. Overall it spent 16.0%
-less than A. The judge panel fully agreed on 82.8% of unique verdicts, and all
-256 judge calls were usable. [PART2_REPORT.md](PART2_REPORT.md) has the
+less than A. The judge panel fully agreed on 106 of 128 unique verdicts (82.8%);
+the remaining 22 were 1–1 splits settled by the mean-score tiebreak, and all 256
+judge calls were usable. [PART2_REPORT.md](PART2_REPORT.md) has the
 rubric, Wilson intervals, wrong choices, provider spend, and limitations.
 Related evidence: [Jaeger/OTLP observability](#observability).
 
