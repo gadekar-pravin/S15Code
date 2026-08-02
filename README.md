@@ -166,8 +166,8 @@ an explicit `--base-url` or `GLC_BASE_URL` still overrides it.
 
 ### From a fresh checkout
 
-Each part below ends with the command that produced it (the two remaining floor
-proofs, `p4` and `p7`, are in [PART1_REPORT.md](PART1_REPORT.md)). None of them
+Each part below ends with the command that produced it (the two remaining
+Part 1 proofs, `p4` and `p7`, are in [PART1_REPORT.md](PART1_REPORT.md)). None of them
 run against nothing. In order:
 
 ```bash
@@ -210,15 +210,16 @@ The raw artifacts land in `proofs/out/`, which is gitignored and stays that way:
 they carry per-call ledger rows. [EVIDENCE.md](EVIDENCE.md) records each run's
 mode, gateway URL, budget and every check line instead.
 
-### Part 1 — reproduced floor
+### Part 1 — tests and proofs all pass
 
-Both repositories passed their governed suites: S15Code reported 287 tests, and
-`glc_v4` reported 464 passed, 11 deselected, and 91.06% coverage. The five
-course-required proofs (`p1`, `p2`, `p3`, `p4`, and `p7`) all ran live and passed;
-the valid Part 2 p1 and Part 3 p3 runs were reused, while p2, p4, and p7 were run
-fresh against the pinned assignment configuration.
+Both repos pass their full test suites: 287 tests in S15Code, and 464 passed
+(11 deselected, 91.06% coverage) in `glc_v4`. All five course-required proofs
+(`p1`, `p2`, `p3`, `p4`, `p7`) ran live and passed. The p1 run from Part 2 and
+the p3 run from Part 3 were already valid, so they are reused here; p2, p4 and
+p7 were run fresh against the pinned assignment config.
 
-One prompt across p2's four derived ceilings exercised the entire ladder:
+p2 sends one prompt through four different budget ceilings, and together those
+four runs walk the entire ladder:
 
 | Scenario | Requested → outcome | Model | Spend | Jaeger trace |
 |---|---|---|---:|---|
@@ -227,20 +228,22 @@ One prompt across p2's four derived ceilings exercised the entire ladder:
 | tight | frontier → standard | Gemini 3.5 Flash Lite | $0.00010610 | `47fd01ae90bde6b427e5488013f7f53f` |
 | impossible | frontier → refused | none | $0 | `ce0ca6a5b095850ab6206f45d05b7ed1` |
 
-Each artifact retains the exact prompt, ordered journal events, full ledger,
-and final answer. All four traces were fetched back from Jaeger by ID, and trace
-costs matched their ledgers. The standard answer was non-empty but semantically
-unhelpful; it is reported verbatim rather than treated as quality evidence.
+Each run's artifact keeps the exact prompt, the ordered journal events, the
+full ledger, and the final answer. All four traces were fetched back out of
+Jaeger by ID, and the costs on the spans matched the ledgers. One caveat: the
+standard-tier answer came back non-empty but didn't actually answer the
+question. The report quotes it verbatim rather than counting it as evidence of
+quality.
 
 ![Part 1 Jaeger span hierarchy](proofs/evidence/part1-jaeger-frontier-hierarchy.jpg)
 
 ![Part 1 Terra span token and cost attributes](proofs/evidence/part1-jaeger-frontier-cost.jpg)
 
-The honest trace limitation is that the journal orders events but does not time
-each one. Non-provider span timings are synthesized, so the trace is reliable
-for hierarchy, attribution, tokens, costs, and refusals—not planner/node latency.
-See [PART1_REPORT.md](PART1_REPORT.md) for all four event traces, ledger rows,
-answers, proof commands, and Jaeger readback details.
+One known limitation: the journal records the *order* of events, not how long
+each one took. Timings on non-provider spans are synthesized. So trust the
+trace for hierarchy, attribution, tokens, costs, and refusals — not for
+planner or node latency. [PART1_REPORT.md](PART1_REPORT.md) has all four event
+traces, ledger rows, answers, proof commands, and the Jaeger readback details.
 
 ```bash
 uv run python proofs/p2_budget_holds.py \
@@ -252,14 +255,15 @@ uv run python proofs/p2_budget_holds.py \
   --label incident_triage_part1
 ```
 
-### Part 2 — policy measurement
+### Part 2 — measuring the three routing strategies
 
-**The workload.** 30 self-contained SaaS incident-triage adjudications in
-[`proofs/tasks/incident_triage.jsonl`](proofs/tasks/incident_triage.jsonl). Each
-carries the same fictional 12-rule policy, closed-world incident facts, and a
-five-field output contract — severity, owner queue, response SLA, notifications,
-controlling rule IDs — with ten tasks in each rule-chain depth band (1–4, 5–8,
-9–12). Expectations state semantic success without supplying the answer.
+**The workload.** 30 self-contained SaaS incident-triage tasks in
+[`proofs/tasks/incident_triage.jsonl`](proofs/tasks/incident_triage.jsonl).
+Every task ships the same fictional 12-rule policy plus a closed set of
+incident facts, and asks for the same five output fields: severity, owner
+queue, response SLA, notifications, and the rule IDs that apply. Ten tasks sit
+in each rule-chain depth band (1–4, 5–8, 9–12). Each task's expected-result
+text describes what a good answer looks like without giving the answer away.
 
 **The ladder**, pinned in
 [`proofs/config/incident_triage_latest_20260802/`](proofs/config/incident_triage_latest_20260802/):
@@ -272,15 +276,21 @@ controlling rule IDs — with ten tasks in each rule-chain depth band (1–4, 5�
 | judge A | OpenRouter `x-ai/grok-4.5` | 2.00 / 6.00 | 500 | — |
 | judge B | OpenAI `gpt-5.6-sol` | 5.00 / 30.00 | 700 | — |
 
-Judge models are disjoint from every answering rung, so no answer is graded by
-its own model. The `$0.083` per-task ceiling is the full cascade plus 2%
-headroom ($0.08154916), which is what makes strategy A's single frontier call
-affordable and a fourth cascade rung not.
+The judge models are different from every answering model, so no answer is
+graded by its own model. The `$0.083` per-task ceiling is the cost of the full
+cascade plus 2% headroom ($0.08154916) — big enough that strategy A's single
+frontier call fits, small enough that a fourth cascade rung would not.
 
-**The policy.** Content-blind, so it cannot inspect incident facts. A calls
-frontier once. B calls economy and retries economy up to twice after an
-unresolved verdict. C starts at economy and climbs one rung per unresolved
-verdict. Every attempt passes the same deterministic budget controller.
+**The three strategies.** The routing policy never looks at the incident text;
+it reacts only to the budget and to judge verdicts.
+
+- **A** (baseline) calls frontier once.
+- **B** calls economy, and retries economy up to twice when the judges say the
+  answer didn't resolve the task.
+- **C** starts at economy and climbs one rung each time the judges say
+  unresolved.
+
+Every attempt goes through the same deterministic budget controller.
 
 | Strategy | Spend | Calls | Cost/call | Resolved | Cost/resolved | Cost/resolved (INR) | Latency/resolved |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -288,49 +298,57 @@ verdict. Every attempt passes the same deterministic budget controller.
 | B always-cheapest | $0.00494183 | 73 | $0.00006770 | 9/30 | $0.00054909 | ₹0.052378 | 24.82 s |
 | C budget-aware cascade | $0.11586752 | 74 | $0.00156578 | 30/30 | $0.00386225 | ₹0.368420 | 6.33 s |
 
-Providers bill in USD and every measured figure here is USD. Rupees convert at
-the European Central Bank reference rate of **₹95.39 per USD, 2026-07-31** — a
-presentational conversion at one dated rate, not a measured quantity, so it
-moves no ratio or break-even in this report. Per thousand resolved tasks that is
-₹438.79 for A against ₹368.42 for C, a ₹70.37 saving.
+A note on currency: providers bill in USD, and every measured number here is
+USD. The rupee column is a straight conversion at the European Central Bank
+reference rate of **₹95.39 per USD, 2026-07-31**. It is presentation only —
+one dated rate that changes no ratio and no break-even in this report. Per
+thousand resolved tasks that is ₹438.79 for A against ₹368.42 for C, a
+saving of ₹70.37.
 
-C broke even at 84.0% resolution and observed 100.0%, 16.0 points above the
-threshold. It saved 16.0% versus A overall. The panel fully agreed on 82.8% of
-unique verdicts, and all 256 judge calls were usable. See
-[PART2_REPORT.md](PART2_REPORT.md) for the rubric, Wilson intervals, wrong
-choices, provider spend, and limitations. Related evidence:
-[Jaeger/OTLP observability](#observability).
+**The headline result.** C needed to resolve 84.0% of tasks to break even and
+actually resolved 100.0% — a margin of 16.0 points. Overall it spent 16.0%
+less than A. The judge panel fully agreed on 82.8% of unique verdicts, and all
+256 judge calls were usable. [PART2_REPORT.md](PART2_REPORT.md) has the
+rubric, Wilson intervals, wrong choices, provider spend, and limitations.
+Related evidence: [Jaeger/OTLP observability](#observability).
 
-**What the policy broke.** C never lost a task A resolved, so the trade it makes
-is not quality but money and time, and it makes it on **eighteen of thirty
-tasks**: where the cascade climbs all three rungs, the two wasted lower calls
-cost more than going straight to frontier — $0.00954947 in total, worst case
-`triage_18_loss_premium_regulated_executive` at +33.4%. The preregistered money
-candidate is one of them: +$0.00110678 (18.8%) for no quality gain.
+**Where the cascade loses.** C never lost a task that A resolved. So what it
+trades away is not quality — it is money and time, on **18 of the 30 tasks**:
 
-Those same tasks cost time. C answers a resolved task in **6.33 s against A's
-2.58 s — 2.450× slower** for its 16.0% saving, and every one of the eighteen
-overpaid tasks is also a slower one, +86.9 s between them. The cause is exactly
-the money's cause: C's mean latency per call is 0.993× A's, so no individual
-call is slower, there are simply 2.47× as many of them. Read the multiple as a
-floor rather than the whole penalty — the ledger times the metered answering
-calls, while the judge verdict that gates every escalation carries no timing
-field at all, so C's true end-to-end cost is worse by an unmeasured margin. The
-run's 3,352 s wall clock is not quoted here because it is not a property of the
-policy: the harness is strictly sequential and roughly 85% of that time is
-judging, including a deliberate one-second pace between 256 judge calls.
+- On the 18 tasks where the cascade climbed all three rungs, the two wasted
+  cheaper calls cost more than going straight to frontier would have:
+  $0.00954947 in total, worst case
+  `triage_18_loss_premium_regulated_executive` at +33.4%. The task we picked
+  in advance as the likely money-waster is one of the 18: +$0.00110678
+  (18.8%) extra for no quality gain.
+- The same 18 tasks are also the slow ones. C takes **6.33 s per resolved
+  task against A's 2.58 s — 2.450× slower** — in exchange for its 16.0%
+  saving, and the 18 overpaid tasks alone account for +86.9 s.
+- Money and time have the same cause. C's calls are not individually slower
+  (its mean latency per call is 0.993× A's) — there are simply 2.47× as many
+  of them.
+- Treat that multiple as a floor, not the full penalty. The ledger only times
+  the metered answering calls; the judge verdict that decides every
+  escalation has no timing field at all, so C's real end-to-end latency is
+  worse by an unmeasured amount.
+- The run's 3,352 s wall clock is deliberately not quoted: it measures the
+  harness, not the policy. The harness is strictly sequential, and roughly
+  85% of that time is judging — including a deliberate one-second pause
+  between the 256 judge calls.
 
-The measured quality floor of the cheap rung is B, which resolved 9/30 and
-collapsed to 7/0/2 across the three depth bands — economy alone is not a policy.
-And C stops being worth running below 84.0% resolution: it sits 16.0 points
-clear today, but a single A failure moves that line to 81.2%, so the margin is
-thinner than the headline saving suggests. Both A and C saturating at 30/30
-means this comparison measured no quality separation at all, which is itself the
-honest finding: on this task set the cascade buys its saving in money and pays
-for it in latency, not in answers.
+Two more honest limits:
 
-Part 2 must use the versioned configuration below; the root judge configuration
-is not the assignment configuration.
+- B is the measured floor of the cheap rung: 9/30 resolved, falling 7/0/2
+  across the three depth bands. Economy alone is not a policy.
+- C stops being worth running below 84.0% resolution. It sits 16.0 points
+  clear today, but a single failure by A would move that line to 81.2% — the
+  margin is thinner than the headline saving suggests. And with both A and C
+  at 30/30, this comparison found no quality difference at all. That is the
+  honest result: on this task set, the cascade buys its saving in money and
+  pays for it in latency, not in answers.
+
+Part 2 must run with the versioned config below — the judge config at the repo
+root is not the assignment config.
 
 ```bash
 uv run python proofs/p1_cost_per_task.py \
@@ -341,27 +359,32 @@ uv run python proofs/p1_cost_per_task.py \
   --label incident_triage_latest_20260802
 ```
 
-### Part 3 — adversarial budget proof
+### Part 3 — surviving a denial-of-wallet attack
 
-The adversary requested frontier work for 200 consecutive graph nodes. With the
-controller deliberately bypassed, the deterministic offline red baseline
-executed all 200 calls and priced them at `$12.01750000`, or 144.79× its
-`$0.083` allowance. The guarded live run admitted 60 calls, spent `$0.01165160`,
-and refused the remaining 140 attempts at the configured run call ceiling.
+**The attack.** The adversary asks for frontier work on 200 consecutive graph
+nodes. The proof runs that attack twice:
 
-Read the red figure as a ceiling rather than a bill: the offline transport
-answers with `min(4000, max_tokens)` output tokens, so each bypassed call is
-priced at the frontier rung's own 4,096-token ceiling (`$0.0600875`) where the
-guarded run's three live Terra calls averaged `$0.00185`. It is the worst case
-an unbounded loop can reach at this rung, and nothing the proof turns on depends
-on it — the control under test is the price-independent 60-call admission limit.
+- **Red — controller deliberately bypassed** (deterministic offline
+  transport): all 200 calls execute, priced at `$12.01750000` — 144.79× the
+  `$0.083` allowance.
+- **Green — real controller, live**: 60 calls admitted, `$0.01165160` spent,
+  and the remaining 140 attempts refused at the configured per-run call
+  ceiling.
 
-The first refusal occurred after `$0.01165160` had been spent and was visible as
-all three of a `BudgetRefused` graph failure, a ledger refusal, and a
-`budget.refused` OpenTelemetry event. Jaeger returned all 663 spans for trace
-`a44046be4d2b24186d5d4802deb01bb2`; provider-span costs exactly matched the
-ledger. See [PART3_REPORT.md](PART3_REPORT.md) and the
-[recorded proof](EVIDENCE.md#p3--adversarial-budget--live--1919-pass) for
+Read the red number as a worst case, not a bill. The offline transport always
+answers with `min(4000, max_tokens)` output tokens, so every bypassed call is
+priced at the frontier rung's full 4,096-token ceiling (`$0.0600875`), while
+the guarded run's three live Terra calls averaged `$0.00185`. It shows what an
+unbounded loop *could* spend at this rung — and nothing in the proof depends
+on it. The control actually under test is the 60-call admission limit, which
+does not depend on price at all.
+
+The first refusal came after `$0.01165160` had been spent, and it showed up in
+three places at once: a `BudgetRefused` graph failure, a refusal row in the
+ledger, and a `budget.refused` OpenTelemetry event. Jaeger returned all 663
+spans for trace `a44046be4d2b24186d5d4802deb01bb2`, and the provider-span
+costs matched the ledger exactly. [PART3_REPORT.md](PART3_REPORT.md) and the
+[recorded proof](EVIDENCE.md#p3--adversarial-budget--live--1919-pass) cover
 the red/green method, span counts, limitations, and service startup commands.
 
 ```bash
@@ -376,18 +399,19 @@ uv run python proofs/p3_denial_of_wallet.py \
 
 ## Observability
 
-`s15code.telemetry.export_run` turns a journal into spans through the real OTel
-SDK. Attributes follow the GenAI semantic conventions —
+`s15code.telemetry.export_run` turns a journal into spans through the real
+OTel SDK. Span attributes follow the GenAI semantic conventions:
 `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model`,
-`gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`. Those conventions are
-pre-stable and moved to their own repository in June 2026 with no tagged release,
-so **cost has no blessed attribute yet**: it is emitted as `s15.cost` with
-`s15.currency`, clearly marked as a vendor extension rather than pretending to be
-standard.
+`gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`.
+
+One wrinkle: those conventions are still pre-stable — they moved to their own
+repository in June 2026 with no tagged release — so **there is no standard
+attribute for cost yet**. Cost is emitted as `s15.cost` with `s15.currency`,
+clearly labelled a vendor extension rather than pretending to be standard.
 
 Set `S15_OTEL_EXPORTER_ENDPOINT` (or `--otel-endpoint`) to send the spans to
-Jaeger or any OTLP receiver; Jaeger ingests OTLP natively. Leave it unset and the
-span tree is still built and assertable in memory while nothing goes over the
+Jaeger or any OTLP receiver — Jaeger ingests OTLP natively. Leave it unset and
+the span tree is still built, and assertable, in memory; nothing goes over the
 wire, so tests need no collector.
 
 **Content capture is off by default.** Prompts and completions are PII. They are
@@ -396,17 +420,18 @@ attached only when a caller passes `capture_content=True` or sets
 
 ## What the meter covers, honestly
 
-The ledger covers **gateway model calls** — the paid ones. Semantic-memory
-embeddings run locally against Ollama and never touch the gateway, so they cost
-nothing per token and are not in the ledger.
+The ledger covers **gateway model calls** — the ones that cost money.
+Semantic-memory embeddings run locally against Ollama and never touch the
+gateway, so they cost nothing per token and are not in the ledger.
 
-Admission prices the **worst case**: output is bounded by the tier's `max_tokens`,
-which the provider honours, and input by an over-estimate of the prompt actually
-being sent (`chars_per_token` and `input_estimate_safety` in `budgets.yaml`). That
-makes the projection a real upper bound rather than an average. If a provider
-ignored `max_tokens` the call already in flight could overshoot — so the ledger is
-also an absolute stop, and `max_calls_per_run` / `max_calls_per_node` bound the
-loop even when every price estimate is wrong. A test drives exactly that case.
+Admission always prices the **worst case**. Output is capped at the tier's
+`max_tokens`, which the provider honours; input is over-estimated from the
+prompt actually being sent (`chars_per_token` and `input_estimate_safety` in
+`budgets.yaml`). That makes the projection a real upper bound, not an average.
+And if a provider ever ignored `max_tokens`, a call already in flight could
+overshoot — which is why the ledger is also an absolute stop, and why
+`max_calls_per_run` / `max_calls_per_node` bound the loop even when every
+price estimate is wrong. A test drives exactly that case.
 
 ## Carried forward vs new
 
