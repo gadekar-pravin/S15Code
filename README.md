@@ -282,11 +282,17 @@ frontier once. B calls economy and retries economy up to twice after an
 unresolved verdict. C starts at economy and climbs one rung per unresolved
 verdict. Every attempt passes the same deterministic budget controller.
 
-| Strategy | Spend | Calls | Cost/call | Resolved | Cost/resolved |
-|---|---:|---:|---:|---:|---:|
-| A always-frontier (baseline) | $0.13800000 | 30 | $0.00460000 | 30/30 | $0.00460000 |
-| B always-cheapest | $0.00494183 | 73 | $0.00006770 | 9/30 | $0.00054909 |
-| C budget-aware cascade | $0.11586752 | 74 | $0.00156578 | 30/30 | $0.00386225 |
+| Strategy | Spend | Calls | Cost/call | Resolved | Cost/resolved | Cost/resolved (INR) | Latency/resolved |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| A always-frontier (baseline) | $0.13800000 | 30 | $0.00460000 | 30/30 | $0.00460000 | ₹0.438794 | 2.58 s |
+| B always-cheapest | $0.00494183 | 73 | $0.00006770 | 9/30 | $0.00054909 | ₹0.052378 | 24.82 s |
+| C budget-aware cascade | $0.11586752 | 74 | $0.00156578 | 30/30 | $0.00386225 | ₹0.368420 | 6.33 s |
+
+Providers bill in USD and every measured figure here is USD. Rupees convert at
+the European Central Bank reference rate of **₹95.39 per USD, 2026-07-31** — a
+presentational conversion at one dated rate, not a measured quantity, so it
+moves no ratio or break-even in this report. Per thousand resolved tasks that is
+₹438.79 for A against ₹368.42 for C, a ₹70.37 saving.
 
 C broke even at 84.0% resolution and observed 100.0%, 16.0 points above the
 threshold. It saved 16.0% versus A overall. The panel fully agreed on 82.8% of
@@ -296,18 +302,32 @@ choices, provider spend, and limitations. Related evidence:
 [Jaeger/OTLP observability](#observability).
 
 **What the policy broke.** C never lost a task A resolved, so the trade it makes
-is not quality but money, and it makes it on **eighteen of thirty tasks**: where
-the cascade climbs all three rungs, the two wasted lower calls cost more than
-going straight to frontier — $0.00954947 in total, worst case
+is not quality but money and time, and it makes it on **eighteen of thirty
+tasks**: where the cascade climbs all three rungs, the two wasted lower calls
+cost more than going straight to frontier — $0.00954947 in total, worst case
 `triage_18_loss_premium_regulated_executive` at +33.4%. The preregistered money
-candidate is one of them: +$0.00110678 (18.8%) for no quality gain. The measured
-quality floor of the cheap rung is B, which resolved 9/30 and collapsed to 7/0/2
-across the three depth bands — economy alone is not a policy. And C stops being
-worth running below 84.0% resolution: it sits 16.0 points clear today, but a
-single A failure moves that line to 81.2%, so the margin is thinner than the
-headline saving suggests. Both A and C saturating at 30/30 means this comparison
-measured no quality separation at all, which is itself the honest finding: on
-this task set the cascade buys back its own overhead in money, not in answers.
+candidate is one of them: +$0.00110678 (18.8%) for no quality gain.
+
+Those same tasks cost time. C answers a resolved task in **6.33 s against A's
+2.58 s — 2.450× slower** for its 16.0% saving, and every one of the eighteen
+overpaid tasks is also a slower one, +86.9 s between them. The cause is exactly
+the money's cause: C's mean latency per call is 0.993× A's, so no individual
+call is slower, there are simply 2.47× as many of them. Read the multiple as a
+floor rather than the whole penalty — the ledger times the metered answering
+calls, while the judge verdict that gates every escalation carries no timing
+field at all, so C's true end-to-end cost is worse by an unmeasured margin. The
+run's 3,352 s wall clock is not quoted here because it is not a property of the
+policy: the harness is strictly sequential and roughly 85% of that time is
+judging, including a deliberate one-second pace between 256 judge calls.
+
+The measured quality floor of the cheap rung is B, which resolved 9/30 and
+collapsed to 7/0/2 across the three depth bands — economy alone is not a policy.
+And C stops being worth running below 84.0% resolution: it sits 16.0 points
+clear today, but a single A failure moves that line to 81.2%, so the margin is
+thinner than the headline saving suggests. Both A and C saturating at 30/30
+means this comparison measured no quality separation at all, which is itself the
+honest finding: on this task set the cascade buys its saving in money and pays
+for it in latency, not in answers.
 
 Part 2 must use the versioned configuration below; the root judge configuration
 is not the assignment configuration.
