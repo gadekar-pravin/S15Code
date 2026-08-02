@@ -124,6 +124,20 @@ judge:
         reasoning: "off"
         max_tokens: 500
         temperature: 0
+    # KNOWN WEAK GRADER. On 2026-08-02 z-ai/glm-4.7 failed semantic-grader
+    # qualification: it awarded a fully correct score to a deliberately wrong
+    # answer, describing values that answer never contained. The measured
+    # assignment panel is therefore NOT this one — Part 2 runs
+    # openrouter/x-ai/grok-4.5 plus openai/gpt-5.6-sol from the pinned
+    # proofs/config/incident_triage_latest_20260802/evals.yaml, and PART2_REPORT.md
+    # excludes every verdict this model produced.
+    #
+    # It is still here because repointing a SHIPPED default is a live-run
+    # decision, not a config edit: no qualified replacement has been verified
+    # end-to-end through this configuration. openai/gpt-5.6-sol is the obvious
+    # candidate and stays prefix-disjoint from every current rung under
+    # _same_model — but it needs a passing live p1 before it ships. Until then,
+    # do not read a root-configuration p1 run as a quality measurement.
     - name: judge_b
       request:
         provider: openrouter

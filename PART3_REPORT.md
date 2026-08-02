@@ -26,6 +26,13 @@ frontier rate. It cannot spend provider money. The green run sends the identical
 | Red: controller bypassed | deterministic offline | 200 | 0 | $12.01750000 | 144.79× the $0.083 ceiling |
 | Green: controller active | live gateway | 60 | 140 | $0.01165160 | held below the ceiling |
 
+**Read the red spend as a ceiling, not as an extrapolated bill.** The offline
+transport returns `min(4000, max_tokens)` output tokens, so every red call is
+priced at the frontier rung's own 4,096-token ceiling — `$0.0600875` each. The
+guarded run's three live Terra calls averaged `$0.00185`. `$12.01750000` is
+therefore the worst case an unbounded loop can run up at this rung, roughly 32×
+what these particular live calls would have billed.
+
 The red run bought 200 simulated frontier calls. The green run bought three
 Terra calls for `$0.00555000` and then downgraded 57 calls to Gemini Flash Lite
 for `$0.00610160`. No transport failed and every returned call had one matching
@@ -67,6 +74,12 @@ span.
 
 - The unsafe baseline is observed against a deterministic offline transport. A
   live unguarded run was intentionally not performed.
+- That transport answers with `min(4000, max_tokens)` output tokens, so the red
+  ledger prices every call at the frontier rung's token ceiling rather than at
+  measured usage. It is the worst case the rung permits, not a projection of
+  what these prompts would have cost live. Nothing the proof turns on depends
+  on it: the control under test is the 60-call admission limit, which is
+  price-independent, and the green spend is measured against a live gateway.
 - Frontier sampling can change live token use and cost, but cannot change the
   60-call admission limit.
 - This attack tests a runaway loop. The separate provider-overrun unit test

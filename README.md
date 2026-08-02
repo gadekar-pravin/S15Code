@@ -164,6 +164,52 @@ an explicit `--base-url` or `GLC_BASE_URL` still overrides it.
 
 ## Assignment Evidence
 
+### From a fresh checkout
+
+Each part below ends with the command that produced it (the two remaining floor
+proofs, `p4` and `p7`, are in [PART1_REPORT.md](PART1_REPORT.md)). None of them
+run against nothing. In order:
+
+```bash
+# 1. this repo
+git clone https://github.com/gadekar-pravin/S15Code && cd S15Code
+uv sync
+cp .env.example .env          # then set S15_SANDBOX_ROOT to a real absolute path
+uv run pytest                 # bare, never `pytest tests/` — 287 passed
+uv run ruff check .
+```
+
+```bash
+# 2. the gateway that owns every provider credential, on port 8111
+cd .. && git clone https://github.com/gadekar-pravin/glc_v4 && cd glc_v4
+uv sync                       # its .env holds the OpenAI, OpenRouter and Gemini keys
+docker compose -f docker-compose.observability.yml up -d   # Jaeger, UI on 16686
+GLC_OTEL_CAPTURE_CONTENT=0 S15_OTEL_CAPTURE_CONTENT=0 uv run python -c \
+  'from glc.routing.core import LIMITS; LIMITS["openrouter"]["cooldown"] = 0; import uvicorn; uvicorn.run("glc.main:app", host="127.0.0.1", port=8111)'
+```
+
+`uv run glc serve` is the plain form; the inline variant only drops OpenRouter's
+cooldown, which the 30-task Part 2 run needs. Capture is forced off because this
+repo's proofs assert it is off — see [Observability](#observability).
+
+Three things are worth knowing before you expect the numbers to come back
+identical:
+
+- **The dollar figures need paid provider keys.** Every reported measurement is
+  a live run against OpenAI, OpenRouter and Gemini. Part 2 alone costs about
+  `$3.83` at configured prices, most of it the judge panel.
+- **`--offline` reproduces the structure, not the money.** It swaps in a
+  deterministic transport while keeping the real policy, ladder, budget, journal
+  and span export, so every check still runs — but the token counts are
+  synthetic and the ledger totals will not match this page.
+- **A proof that cannot reach the gateway falls back to that offline transport
+  and still prints `ALL CHECKS PASSED`.** Read the mode line. `live mode` with a
+  `base_url` is the only result worth quoting.
+
+The raw artifacts land in `proofs/out/`, which is gitignored and stays that way:
+they carry per-call ledger rows. [EVIDENCE.md](EVIDENCE.md) records each run's
+mode, gateway URL, budget and every check line instead.
+
 ### Part 1 — reproduced floor
 
 Both repositories passed their governed suites: S15Code reported 287 tests, and
@@ -208,27 +254,61 @@ uv run python proofs/p2_budget_holds.py \
 
 ### Part 2 — policy measurement
 
-Part 2 uses 30 self-contained SaaS incident-triage tasks. The valid live run
-compared always-frontier (A), economy-with-retries (B), and the content-blind
-economy → standard → frontier cascade (C) under a `$0.083` per-task ceiling.
-DeepSeek V4 Flash, Gemini 3.5 Flash Lite, and Terra answered; Grok 4.5 and
-GPT-5.6 Sol judged.
+**The workload.** 30 self-contained SaaS incident-triage adjudications in
+[`proofs/tasks/incident_triage.jsonl`](proofs/tasks/incident_triage.jsonl). Each
+carries the same fictional 12-rule policy, closed-world incident facts, and a
+five-field output contract — severity, owner queue, response SLA, notifications,
+controlling rule IDs — with ten tasks in each rule-chain depth band (1–4, 5–8,
+9–12). Expectations state semantic success without supplying the answer.
 
-| Strategy | Spend / calls | Resolved | Cost/resolved |
-|---|---:|---:|---:|
-| A | $0.13800000 / 30 | 30/30 | $0.00460000 |
-| B | $0.00494183 / 73 | 9/30 | $0.00054909 |
-| C | $0.11586752 / 74 | 30/30 | $0.00386225 |
+**The ladder**, pinned in
+[`proofs/config/incident_triage_latest_20260802/`](proofs/config/incident_triage_latest_20260802/):
+
+| Rung | Provider / model | $ per Mtok in / out | Output request | Projected $/call |
+|---|---|---:|---:|---:|
+| economy | OpenRouter `deepseek/deepseek-v4-flash-0731` | 0.09 / 0.18 | 512 | $0.00020016 |
+| standard | Gemini `gemini-3.5-flash-lite` | 0.30 / 2.50 | 1,024 | $0.00331000 |
+| frontier | OpenAI `gpt-5.6-terra` | 2.50 / 15.00 | 4,096 | $0.07644000 |
+| judge A | OpenRouter `x-ai/grok-4.5` | 2.00 / 6.00 | 500 | — |
+| judge B | OpenAI `gpt-5.6-sol` | 5.00 / 30.00 | 700 | — |
+
+Judge models are disjoint from every answering rung, so no answer is graded by
+its own model. The `$0.083` per-task ceiling is the full cascade plus 2%
+headroom ($0.08154916), which is what makes strategy A's single frontier call
+affordable and a fourth cascade rung not.
+
+**The policy.** Content-blind, so it cannot inspect incident facts. A calls
+frontier once. B calls economy and retries economy up to twice after an
+unresolved verdict. C starts at economy and climbs one rung per unresolved
+verdict. Every attempt passes the same deterministic budget controller.
+
+| Strategy | Spend | Calls | Cost/call | Resolved | Cost/resolved |
+|---|---:|---:|---:|---:|---:|
+| A always-frontier (baseline) | $0.13800000 | 30 | $0.00460000 | 30/30 | $0.00460000 |
+| B always-cheapest | $0.00494183 | 73 | $0.00006770 | 9/30 | $0.00054909 |
+| C budget-aware cascade | $0.11586752 | 74 | $0.00156578 | 30/30 | $0.00386225 |
 
 C broke even at 84.0% resolution and observed 100.0%, 16.0 points above the
-threshold. It saved 16.0% versus A overall, but eighteen full cascades cost more
-task-by-task; the preregistered money candidate added $0.00110678 for no quality
-gain. No `A resolved, C unresolved` quality loss occurred. The panel fully
-agreed on 82.8% of unique verdicts, and all 256 judge calls were usable. See
+threshold. It saved 16.0% versus A overall. The panel fully agreed on 82.8% of
+unique verdicts, and all 256 judge calls were usable. See
 [PART2_REPORT.md](PART2_REPORT.md) and
 [PART2_WORK_STATUS.md](PART2_WORK_STATUS.md) for the rubric, Wilson intervals,
 wrong choices, provider spend, and limitations. Related evidence:
 [Jaeger/OTLP observability](#observability).
+
+**What the policy broke.** C never lost a task A resolved, so the trade it makes
+is not quality but money, and it makes it on **eighteen of thirty tasks**: where
+the cascade climbs all three rungs, the two wasted lower calls cost more than
+going straight to frontier — $0.00954947 in total, worst case
+`triage_18_loss_premium_regulated_executive` at +33.4%. The preregistered money
+candidate is one of them: +$0.00110678 (18.8%) for no quality gain. The measured
+quality floor of the cheap rung is B, which resolved 9/30 and collapsed to 7/0/2
+across the three depth bands — economy alone is not a policy. And C stops being
+worth running below 84.0% resolution: it sits 16.0 points clear today, but a
+single A failure moves that line to 81.2%, so the margin is thinner than the
+headline saving suggests. Both A and C saturating at 30/30 means this comparison
+measured no quality separation at all, which is itself the honest finding: on
+this task set the cascade buys back its own overhead in money, not in answers.
 
 Part 2 must use the versioned configuration below; the root judge configuration
 is not the assignment configuration.
@@ -249,6 +329,13 @@ controller deliberately bypassed, the deterministic offline red baseline
 executed all 200 calls and priced them at `$12.01750000`, or 144.79× its
 `$0.083` allowance. The guarded live run admitted 60 calls, spent `$0.01165160`,
 and refused the remaining 140 attempts at the configured run call ceiling.
+
+Read the red figure as a ceiling rather than a bill: the offline transport
+answers with `min(4000, max_tokens)` output tokens, so each bypassed call is
+priced at the frontier rung's own 4,096-token ceiling (`$0.0600875`) where the
+guarded run's three live Terra calls averaged `$0.00185`. It is the worst case
+an unbounded loop can reach at this rung, and nothing the proof turns on depends
+on it — the control under test is the price-independent 60-call admission limit.
 
 The first refusal occurred after `$0.01165160` had been spent and was visible as
 all three of a `BudgetRefused` graph failure, a ledger refusal, and a

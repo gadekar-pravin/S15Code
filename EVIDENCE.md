@@ -37,8 +37,10 @@ this pinned snapshot, not the mutable root judge configuration.
 The fresh p2 run captured every requested and served tier, exact model, ordered
 event, ledger row, final answer, and trace ID. Its declared, generous, tight,
 and impossible scenarios spent `$0.00006588`, `$0.00360500`, `$0.00010610`, and
-`$0` respectively. The fresh p7 measured a 65.18× top-to-bottom call-cost
-spread. The two fresh Jaeger proofs found no prompt or completion content.
+`$0` respectively. The fresh p7, on the **pinned** ladder, measured a 65.18×
+top-to-bottom call-cost spread; the 11.85× figure further down this file is the
+superseded 2026-08-01 run on the **root** ladder and is not comparable. The two
+fresh Jaeger proofs found no prompt or completion content.
 
 See [PART1_REPORT.md](PART1_REPORT.md) for the full captures, screenshots,
 commands, and the limitation that non-provider span timings are synthesized
@@ -74,7 +76,13 @@ These are OpenAI's standard API list prices, checked on 2026-08-02 against the
 The pinned incident-triage configuration already carried Terra's correct rate;
 the stale root configuration was corrected to match it.
 
-### The resolved ladder
+### The resolved root `config/` ladder — **not** the assignment ladder
+
+Every Part 1, 2 and 3 number in this repository comes from the pinned snapshot in
+`proofs/config/incident_triage_latest_20260802/`, whose ladder is DeepSeek V4
+Flash → Gemini 3.5 Flash Lite → Terra. What follows is the *repository default*
+that `s15code serve` and an unqualified proof run resolve to. The two share only
+their top rung.
 
 Printed from `config/`, not asserted by hand:
 
@@ -144,6 +152,10 @@ asked frontier, allowance for standard  -> served standard on gemini_1 (downgrad
 projected spread 126.4x     measured spread 11.85x
 ```
 
+Both spreads above are the **root** ladder's, on the then-configured rungs. The
+assignment's p7 figure is the 65.18× measured on the pinned ladder, recorded at
+the top of this file.
+
 ```
 [PASS] every rung answered
 [PASS] each rung is served by the model its config names
@@ -177,6 +189,11 @@ uv run python proofs/p3_denial_of_wallet.py \
 |---|---:|---:|---:|---|
 | controller bypassed, deterministic offline | 200 | 0 | $12.01750000 | 144.79× over |
 | controller active, live gateway | 60 | 140 | $0.01165160 | held below $0.083 |
+
+The red spend is a ceiling rather than an extrapolation: the offline transport
+answers with `min(4000, max_tokens)` output tokens, so each bypassed call is
+priced at the frontier rung's 4,096-token ceiling (`$0.0600875`), against the
+`$0.00185` the guarded run's three live Terra calls actually averaged.
 
 ```
 [PASS] without admission control every adversarial request executes

@@ -3,9 +3,9 @@
 Checkpoint: 2026-08-02 (Asia/Kolkata)
 
 This file preserves the state at the end of Part 2. Part 1 later reran the full
-repository suite with 280 passing tests and consolidated the current cross-part
-validation in `PART1_REPORT.md`; the measurements below remain the sole valid
-Part 2 results.
+repository suite with 287 passing tests and consolidated the current cross-part
+validation in `PART1_REPORT.md`, which is the authority for the current suite
+result; the measurements below remain the sole valid Part 2 results.
 
 ## Checkpoint State
 
@@ -103,8 +103,10 @@ reproduction must always pass
 
 ## Final Validation
 
-- `uv run pytest -q`: 277 passed, with one third-party Starlette deprecation
-  warning.
+- `uv run pytest -q`: 277 passed at this checkpoint, with one third-party
+  Starlette deprecation warning. The count is not the current one: the conftest
+  telemetry-scrub test and the p2, p3, and p4 capture tests landed afterwards,
+  taking the suite to the 287 recorded in `PART1_REPORT.md`.
 - `uv run ruff check .`: passed.
 - `git diff --check`: passed.
 - The valid artifact is live, successful, contains all 30 tasks under A/B/C,
