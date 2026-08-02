@@ -21,6 +21,7 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "proofs"))
 
+from harness import backend_span_events  # noqa: E402
 from p4_trace_export import (  # noqa: E402
     CONTENT_MARKERS,
     backend_hierarchy,
@@ -69,6 +70,19 @@ def _trace():
     }
 
 
+def _refusal_log():
+    return {
+        "timestamp": 2,
+        "fields": [
+            {"key": "event", "value": "budget.refused"},
+            {"key": "s15.node.id", "value": "loop_61"},
+            {"key": "s15.budget.reason", "value": "run call ceiling reached (60/60)"},
+            {"key": "s15.budget.spent", "value": 0.0042},
+            {"key": "s15.budget.remaining", "value": 0.0788},
+        ],
+    }
+
+
 # ── the hierarchy, read from the backend's parent encoding ──────────────────
 
 
@@ -112,6 +126,28 @@ def test_a_trace_with_no_spans_leaks_nothing_and_counts_nothing():
     assert (counts, wrong, leaks) == ({}, [], [])
 
 
+def test_refusal_events_are_read_from_jaegers_span_logs():
+    trace = _trace()
+    trace["spans"][0]["logs"] = [_refusal_log()]
+    assert backend_span_events(trace, "budget.refused") == [
+        {
+            "span": "run r-1",
+            "timestamp": 2,
+            "event": "budget.refused",
+            "s15.node.id": "loop_61",
+            "s15.budget.reason": "run call ceiling reached (60/60)",
+            "s15.budget.spent": 0.0042,
+            "s15.budget.remaining": 0.0788,
+        }
+    ]
+
+
+def test_event_reader_does_not_confuse_other_span_logs_with_refusals():
+    trace = _trace()
+    trace["spans"][0]["logs"] = [_refusal_log()]
+    assert backend_span_events(trace, "budget.decision") == []
+
+
 # ── deciding whether to ask at all ──────────────────────────────────────────
 
 
@@ -137,9 +173,12 @@ def test_a_grpc_endpoint_still_yields_a_ui_host(monkeypatch):
     assert query_base(SimpleNamespace(otel_endpoint="127.0.0.1:4317")) == "http://127.0.0.1:16686"
 
 
-def test_an_unreachable_backend_reports_rather_than_raises():
-    """Nothing listens on port 1, and the proof must survive that with a reason."""
-    found = fetch_trace("http://127.0.0.1:1", "f" * 32, attempts=1, pause=0)
+def test_an_unreachable_backend_sleeps_only_between_attempts(monkeypatch):
+    """Nothing listens on port 1, and the proof must survive without a final sleep."""
+    sleeps = []
+    monkeypatch.setattr("harness.time.sleep", sleeps.append)
+    found = fetch_trace("http://127.0.0.1:1", "f" * 32, attempts=3, pause=0.25)
     assert found["ok"] is False
     assert found["reason"]
     assert found["query"].endswith("f" * 32)
+    assert sleeps == [0.25, 0.25]

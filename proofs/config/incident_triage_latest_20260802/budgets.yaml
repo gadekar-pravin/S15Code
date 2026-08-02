@@ -1,0 +1,12 @@
+# Policy thresholds copied unchanged from the primary experiment.
+
+default_budget: 0.05
+reserve_fraction: 0.20
+downgrade_at: 0.50
+refuse_at: 0.90
+headroom_fraction: 0.02
+chars_per_token: 4
+input_estimate_safety: 1.25
+max_calls_per_run: 60
+max_calls_per_node: 6
+principals: {}

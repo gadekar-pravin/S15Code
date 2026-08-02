@@ -164,6 +164,13 @@ def test_a_refusal_appears_on_the_run_span_as_an_event(journal):
     names = [event.name for event in run_span.events]
     assert "budget.refused" in names
     assert dict(run_span.attributes)["s15.budget.refusals"] == 1
+    refusal = next(event for event in run_span.events if event.name == "budget.refused")
+    assert dict(refusal.attributes) == {
+        "s15.node.id": "say",
+        "s15.budget.reason": "spend pressure 1.000 >= refuse_at 0.9",
+        "s15.budget.spent": 0.001,
+        "s15.budget.remaining": 0.0,
+    }
 
 
 def test_budget_decisions_land_as_span_events(journal):

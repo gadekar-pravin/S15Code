@@ -24,7 +24,7 @@ proof survives the ladder being rewritten under it.
 :mod:`s15code.evals`. The task set is a data file; swap it for your own:
 
     python proofs/p1_cost_per_task.py --tasks proofs/tasks/mixed.jsonl \\
-        --principal proofs/s15/p1 --base-url http://127.0.0.1:8112
+        --principal proofs/s15/p1 --base-url http://127.0.0.1:8111
     python proofs/p1_cost_per_task.py --tasks /path/to/yours.jsonl --offline
 
 **On what this proof asserts.** The checks that gate its exit code are the
@@ -55,7 +55,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import httpx  # noqa: E402
-from harness import OUT, Args, Proof, sync  # noqa: E402
+from harness import DEFAULT_BASE_URL, OUT, Args, Proof, sync  # noqa: E402
 
 from s15code.economics import (  # noqa: E402
     BudgetedGateway,
@@ -70,7 +70,6 @@ from s15code.evals.judge import STATUS_JUDGE_FAILED  # noqa: E402
 from s15code.evals.tasks import EvalTask, by_difficulty  # noqa: E402
 from s15code.gateway import GatewayClient  # noqa: E402
 
-DEFAULT_BASE_URL = os.getenv("GLC_BASE_URL", "http://127.0.0.1:8112")
 DEFAULT_TASKS = Path(__file__).resolve().parent / "tasks" / "mixed.jsonl"
 
 #: The role every answering call declares. It is a ROLE, not a task class: the

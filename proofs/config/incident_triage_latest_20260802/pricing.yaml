@@ -1,0 +1,22 @@
+# Standard API rates captured on 2026-08-02. Values are USD per 1M tokens.
+# Fallback rows are included so a predeclared compatibility substitution is
+# never billed through the unknown-model default.
+
+currency: USD
+unit_tokens: 1000000
+
+default:
+  input: 1.00
+  output: 5.00
+
+models:
+  deepseek/deepseek-v4-flash-0731: {input: 0.09, output: 0.18}
+  xiaomi/mimo-v2.5: {input: 0.14, output: 0.28}
+  gemini-3.5-flash-lite: {input: 0.30, output: 2.50}
+  x-ai/grok-4.5: {input: 2.00, output: 6.00}
+  gpt-5.6-terra: {input: 2.50, output: 15.00}
+  moonshotai/kimi-k3: {input: 3.00, output: 15.00}
+  gpt-5.6-sol: {input: 5.00, output: 30.00}
+
+cache_read_multiplier: 0.1
+cache_write_multiplier: 1.25
