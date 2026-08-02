@@ -341,7 +341,7 @@ all three of a `BudgetRefused` graph failure, a ledger refusal, and a
 `budget.refused` OpenTelemetry event. Jaeger returned all 663 spans for trace
 `a44046be4d2b24186d5d4802deb01bb2`; provider-span costs exactly matched the
 ledger. See [PART3_REPORT.md](PART3_REPORT.md) and the
-[recorded proof](EVIDENCE.md#p3--adversarial-budget--live--all-checks-pass) for
+[recorded proof](EVIDENCE.md#p3--adversarial-budget--live--1919-pass) for
 the red/green method, span counts, limitations, and service startup commands.
 
 ```bash
