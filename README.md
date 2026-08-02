@@ -291,9 +291,8 @@ verdict. Every attempt passes the same deterministic budget controller.
 C broke even at 84.0% resolution and observed 100.0%, 16.0 points above the
 threshold. It saved 16.0% versus A overall. The panel fully agreed on 82.8% of
 unique verdicts, and all 256 judge calls were usable. See
-[PART2_REPORT.md](PART2_REPORT.md) and
-[PART2_WORK_STATUS.md](PART2_WORK_STATUS.md) for the rubric, Wilson intervals,
-wrong choices, provider spend, and limitations. Related evidence:
+[PART2_REPORT.md](PART2_REPORT.md) for the rubric, Wilson intervals, wrong
+choices, provider spend, and limitations. Related evidence:
 [Jaeger/OTLP observability](#observability).
 
 **What the policy broke.** C never lost a task A resolved, so the trade it makes

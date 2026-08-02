@@ -132,7 +132,9 @@ excluded after subsequent judge qualification showed that model was not a
 reliable semantic grader. None of that run's verdicts, rates, costs per resolved
 task, break-even calculations, or wrong-choice findings are assignment evidence.
 Its unmodified raw artifact is retained only for audit as
-`proofs/out/p1_cost_per_task_incident_triage_final_invalid_glm47.json`.
+`proofs/out/p1_cost_per_task_incident_triage_final_invalid_glm47.json`; its
+SHA-256 was unchanged across the rename, so the retained file is the run exactly
+as it was produced.
 
 The repository's root judge configuration remains outside this assignment-only
 cleanup. Part 2 reproduction must use the versioned `--config-dir` below.
