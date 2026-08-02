@@ -36,9 +36,17 @@ models:
   # meta/llama-3.1-8b-instruct on the same key answers in 1.37 s.
   deepseek-ai/deepseek-v4-pro: {input: 0.14, output: 0.28}
   meta/llama-3.1-8b-instruct: {input: 0.0, output: 0.0}
-  # LADDER rung 1 (economy). MEASURED: 101 in / 117 out, $0.0001029, 744 ms —
-  # and only with reasoning off. Left to itself it spends the whole output
-  # budget thinking and returns an empty string at full price.
+  # LADDER rung 1 (economy) since 2026-08-02, when the gateway retired its
+  # free tiers and gpt-oss-120b below could not follow the rung to OpenRouter
+  # (its endpoint there 400s on `reasoning: "off"`). OpenRouter 2026-08-02
+  # catalog rate, verified live through the gateway.
+  meta-llama/llama-3.3-70b-instruct:
+    input: 0.13
+    output: 0.40
+    measured_non_empty: true
+  # The FORMER rung 1, on Groq's free tier. MEASURED: 101 in / 117 out,
+  # $0.0001029, 744 ms — and only with reasoning off. Left to itself it spends
+  # the whole output budget thinking and returns an empty string at full price.
   openai/gpt-oss-120b:
     input: 0.15
     output: 0.75
@@ -51,6 +59,13 @@ models:
   # Rate corrected from 0.20/0.80 to the 0.50/0.50 Cerebras actually bills,
   # which is what glc_v4's own pricing table reports for it.
   zai-glm-4.7: {input: 0.50, output: 0.50}
+  # The same GLM weights served by OpenRouter — judge_b since the free tiers
+  # retired (2026-08-02). A separate row because the lookup is exact-then-
+  # longest-PREFIX: `z-ai/glm-4.7` never matches the bare `zai-glm-4.7` row
+  # above, and without this row judge_b would bill at the 1.00/5.00 default.
+  # Rate is OpenRouter's 2026-08-02 catalog price, verified live through the
+  # gateway before being written down.
+  z-ai/glm-4.7: {input: 0.40, output: 1.75}
   # Free tier. MEASURED 47 in / 108 out at 1849 ms with reasoning off.
   nvidia/nemotron-3-super-120b-a12b:free: {input: 0.0, output: 0.0}
   # The FORMER rung 3. Kept for the record: GitHub Models entered its retirement

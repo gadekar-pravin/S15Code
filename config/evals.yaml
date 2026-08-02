@@ -102,31 +102,47 @@ judge:
   # is disclosure, not enforcement: sometimes there is no independent judge to be
   # had, and then the reader deserves to know.
   # These two are chosen to be disjoint from every rung of tiers.yaml, which today
-  # answers on groq / gemini / openai. Repoint a rung onto one of these and the
-  # self_judged flag will start firing and p1's independence check will fail —
+  # answers on openrouter / gemini / openai. Repoint a rung onto one of these and
+  # the self_judged flag will start firing and p1's independence check will fail —
   # which is the intended behaviour, not a bug: it means the panel needs moving.
+  #
+  # Disjointness is judged by _same_model, which PREFIX-matches: that is why
+  # judge_a is gemini-3.1-PRO and not gemini-3.1-flash — flash prefix-collides
+  # with the standard rung's gemini-3.1-flash-lite and every standard-rung
+  # answer would be flagged self_judged. The panel moved here 2026-08-02 when
+  # the gateway retired its free tiers (was cerebras/zai-glm-4.7 and
+  # openrouter/nemotron:free). Sharing a PROVIDER with a rung is fine — the
+  # flag is about models — but the models must stay prefix-disjoint from
+  # every rung and from each other.
+  #
+  # The -preview suffix is load-bearing: the API serves gemini-3.1-pro-preview
+  # and 404s the bare name (unlike flash-lite, which exists both ways).
+  # Billing is unaffected — the pricing lookup prefix-matches it onto the
+  # gemini-3.1-pro row.
   panel:
     - name: judge_a
       request:
-        provider: cerebras
-        model: zai-glm-4.7
+        provider: gemini
+        model: gemini-3.1-pro-preview
         reasoning: "off"
         max_tokens: 500
         temperature: 0
     - name: judge_b
       request:
         provider: openrouter
-        model: nvidia/nemotron-3-super-120b-a12b:free
+        model: z-ai/glm-4.7
         reasoning: "off"
         max_tokens: 700
         temperature: 0
 
-  # Free-tier quotas are small and a rate limit is a TRANSPORT failure, not a
-  # verdict: retry it rather than let it become an unresolved task. Pacing keeps a
-  # per-minute token allowance from being spent in the first five seconds.
-  retries: 5
-  retry_backoff_seconds: 15
-  pace_seconds: 5
+  # A rate limit is a TRANSPORT failure, not a verdict: retry it rather than let
+  # it become an unresolved task. On the paid tiers (2026-08) the quotas are
+  # wide, so the retry budget and pacing shrank from their free-tier values
+  # (5 / 15 / 5); pacing still keeps a per-minute allowance from being spent in
+  # the first few seconds.
+  retries: 3
+  retry_backoff_seconds: 5
+  pace_seconds: 1
 
 # What the compared strategies may do after an unresolved verdict. These numbers
 # are what make the always-cheapest baseline a genuine trap rather than a straw

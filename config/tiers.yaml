@@ -22,10 +22,10 @@ default_tier: standard
 # were measured against glc_v4 on 2026-07-30 before being written down. One
 # identical 3-sentence prompt, max_tokens 512, temperature 0, reasoning off:
 #
-#   rung      provider    model                    $/Mtok in/out  latency  answered
-#   economy   groq        openai/gpt-oss-120b      0.15 / 0.75    0.74 s   yes
-#   standard  gemini      gemini-3.1-flash-lite    0.25 / 1.50    1.24 s   yes
-#   frontier  openai      gpt-5.6-terra            2.00 / 12.00   2.23 s   yes
+#   rung      provider    model                              $/Mtok in/out  answered
+#   economy   openrouter  meta-llama/llama-3.3-70b-instruct  0.13 / 0.40    yes
+#   standard  gemini      gemini-3.1-flash-lite              0.25 / 1.50    yes
+#   frontier  openai      gpt-5.6-terra                      2.00 / 12.00   yes
 #
 # The frontier rung moved on 2026-08-01. It was github / openai/gpt-4.1 at
 # 2.00 / 8.00, measured at 2.88 s — until GitHub Models entered its retirement
@@ -33,14 +33,26 @@ default_tier: standard
 # can route around. OpenAI is now a provider in its own right in glc_v4 rather
 # than a vendor prefix on someone else's model name.
 #
+# The economy rung moved on 2026-08-02, when the gateway retired its free tiers
+# (Groq's 200k-token rolling daily quota was the run-blocker). It was groq /
+# openai/gpt-oss-120b at 0.15 / 0.75, measured 0.74 s. The obvious replacement
+# — the identical gpt-oss-120b weights on OpenRouter paid credits — does NOT
+# work: OpenRouter's gpt-oss endpoint answers `reasoning: "off"` with HTTP 400
+# "Reasoning is mandatory for this endpoint" (measured 2026-08-02), and this
+# rung cannot drop the dial because gpt-oss left thinking burns the whole
+# max_tokens budget and returns "". llama-3.3-70b has no reasoning channel to
+# fight with, is cheaper on both rates, and was verified live through the
+# gateway before being written down. Both ladder monotonicities survive:
+# 0.13/0.40 < 0.25/1.50 < 2.00/12.00.
+#
 # gpt-5.6-LUNA is the obvious-looking choice and the wrong one: at 0.20 / 1.20 it
 # is cheaper per token than the STANDARD rung, so it inverts the ladder. Luna is
 # OpenAI's cheap tier; terra is the dear one. See config/pricing.yaml.
 #
-# Input rate, output rate and latency all rise monotonically along the ladder,
-# which is what makes "one rung down" unambiguous. Projected worst-case cost per
-# call (the number admission actually uses) is $0.000564 / $0.002161 / $0.061152
-# — a 108x spread across the ladder, where the same-model ladder managed 5x.
+# Input rate and output rate rise monotonically along the ladder, which is
+# what makes "one rung down" unambiguous. Projected worst-case cost per call
+# (the number admission actually uses) is $0.000316 / $0.002161 / $0.061152
+# — a 194x spread across the ladder, where the same-model ladder managed 5x.
 #
 # Two facts worth keeping, both learned the hard way:
 #
@@ -67,14 +79,17 @@ tiers:
     # body. That is the whole tier -> provider mapping: no Python edit needed to
     # change a provider, a model, a reasoning effort or a token ceiling.
     request:
-      provider: groq
-      model: openai/gpt-oss-120b
+      provider: openrouter
+      model: meta-llama/llama-3.3-70b-instruct
+      # Inert for llama-3.3 (no reasoning channel; the gateway drops the dial,
+      # verified live 2026-08-02) but kept deliberately: repoint this rung at a
+      # thinking model and the dial is already set rather than remembered.
       reasoning: "off"
       max_tokens: 512
       temperature: 0
     # Which row of pricing.yaml this tier is billed against. Defaults to the
     # request model when omitted.
-    price_model: openai/gpt-oss-120b
+    price_model: meta-llama/llama-3.3-70b-instruct
     # What the estimator assumes before the call returns, in tokens. Real usage
     # replaces this the moment the response lands.
     projected_input_tokens: 1200
