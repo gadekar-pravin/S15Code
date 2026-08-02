@@ -60,11 +60,26 @@ the reproducible configured prices; provider spend is reported separately.
 
 ## Results
 
-| Strategy | Spend | Calls | Cost/call | Cost/task | Resolved | Rate | Cost/resolved |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| A always-frontier | $0.13800000 | 30 | $0.00460000 | $0.00460000 | 30/30 | 100.0% | $0.00460000 |
-| B always-cheapest | $0.00494183 | 73 | $0.00006770 | $0.00016473 | 9/30 | 30.0% | $0.00054909 |
-| C budget-aware | $0.11586752 | 74 | $0.00156578 | $0.00386225 | 30/30 | 100.0% | $0.00386225 |
+| Strategy | Spend | Calls | Cost/call | Cost/task | Resolved | Rate | Cost/resolved | Cost/resolved (INR) | Latency/resolved |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| A always-frontier | $0.13800000 | 30 | $0.00460000 | $0.00460000 | 30/30 | 100.0% | $0.00460000 | ₹0.438794 | 2.58 s |
+| B always-cheapest | $0.00494183 | 73 | $0.00006770 | $0.00016473 | 9/30 | 30.0% | $0.00054909 | ₹0.052378 | 24.82 s |
+| C budget-aware | $0.11586752 | 74 | $0.00156578 | $0.00386225 | 30/30 | 100.0% | $0.00386225 | ₹0.368420 | 6.33 s |
+
+Providers bill in USD and every measured figure in this report is USD. Rupees
+convert at the European Central Bank reference rate of ₹95.39 per USD,
+2026-07-31, cross-checked against a live mid-market quote of ₹95.49646 on
+2026-08-02 — a 0.11% spread. The conversion is presentational at one dated rate,
+not a measured quantity, and affects no ratio or break-even here. Per thousand
+resolved tasks it is ₹438.79 for A against ₹368.42 for C, a ₹70.37 saving.
+
+Latency is the summed gateway-reported `latency_ms` of each strategy's metered
+answering calls, divided by tasks resolved. C is 2.450× slower per resolved task
+than A while its mean latency per call is 0.993× A's: the penalty is call count,
+not slower calls, which is the same mechanism that produces the money penalty.
+All eighteen overpaid tasks below are also slower on C, by 86.9 s in total; C is
+slower on 28 of 30 overall, the exceptions being `triage_07` and `triage_08`,
+which C resolved in two calls and one.
 
 Configured-price answering spend was $0.25880935. C used more calls than A but
 spent $0.02213248 less, a 16.0% saving, with equal measured resolution. Six C
@@ -157,6 +172,16 @@ cleanup. Part 2 reproduction must use the versioned `--config-dir` below.
   usage was metered.
 - Provider-reported spend differs from the frozen price-table total. Both are
   disclosed, but exact billing is not reproducible from visible token counts.
+- Reported latency covers answering calls only. The judge panel gates every
+  escalation — `verdict_for` is awaited inside the attempt loop before the next
+  rung is chosen — but carries no timing field, so C's 2.450× penalty against A
+  is a floor, not the full end-to-end cost. The run's 3,352 s wall clock is not
+  reported as a policy figure: execution is strictly sequential, roughly 85% of
+  that time is judging, and `pace_seconds: 1` across 256 judge calls plus 5 s
+  retry backoffs is deliberate quota throttling rather than model behaviour.
+- Rupee figures depend on an external, time-varying rate and are the only
+  numbers here that a re-run cannot reproduce. The rate and its date are stated
+  with the table for that reason; the dollar figures are the measurement.
 - The models and prices are a pinned 2026-08-02 snapshot, not rolling aliases.
 
 ## Reproduction
