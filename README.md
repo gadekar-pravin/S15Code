@@ -165,6 +165,48 @@ on **8111**; omit the flag and it silently simulates while still printing
 
 ## Assignment Evidence
 
+### Part 1 — reproduced floor
+
+Both repositories passed their governed suites: S15Code reported 280 tests, and
+`glc_v4` reported 464 passed, 11 deselected, and 91.06% coverage. The five
+course-required proofs (`p1`, `p2`, `p3`, `p4`, and `p7`) all ran live and passed;
+the valid Part 2 p1 and Part 3 p3 runs were reused, while p2, p4, and p7 were run
+fresh against the pinned assignment configuration.
+
+One prompt across p2's four derived ceilings exercised the entire ladder:
+
+| Scenario | Requested → outcome | Model | Spend | Jaeger trace |
+|---|---|---|---:|---|
+| declared | frontier → economy | DeepSeek V4 Flash | $0.00006588 | `2355eeb77dc8d4c4025e48dab3be759a` |
+| generous | frontier → frontier | GPT-5.6 Terra | $0.00360500 | `1ff2cb485d471266aceedbe58c1e9ea3` |
+| tight | frontier → standard | Gemini 3.5 Flash Lite | $0.00010610 | `47fd01ae90bde6b427e5488013f7f53f` |
+| impossible | frontier → refused | none | $0 | `ce0ca6a5b095850ab6206f45d05b7ed1` |
+
+Each artifact retains the exact prompt, ordered journal events, full ledger,
+and final answer. All four traces were fetched back from Jaeger by ID, and trace
+costs matched their ledgers. The standard answer was non-empty but semantically
+unhelpful; it is reported verbatim rather than treated as quality evidence.
+
+![Part 1 Jaeger span hierarchy](proofs/evidence/part1-jaeger-frontier-hierarchy.jpg)
+
+![Part 1 Terra span token and cost attributes](proofs/evidence/part1-jaeger-frontier-cost.jpg)
+
+The honest trace limitation is that the journal orders events but does not time
+each one. Non-provider span timings are synthesized, so the trace is reliable
+for hierarchy, attribution, tokens, costs, and refusals—not planner/node latency.
+See [PART1_REPORT.md](PART1_REPORT.md) for all four event traces, ledger rows,
+answers, proof commands, and Jaeger readback details.
+
+```bash
+uv run python proofs/p2_budget_holds.py \
+  --task "Explain how a write-ahead log enables crash recovery, including the ordering invariant and what recovery does after a crash. Answer in two concise paragraphs." \
+  --config-dir proofs/config/incident_triage_latest_20260802 \
+  --budget 0.001 --principal you/incident-triage-part1 \
+  --base-url http://127.0.0.1:8111 \
+  --otel-endpoint http://127.0.0.1:4318/v1/traces \
+  --label incident_triage_part1
+```
+
 ### Part 2 — policy measurement
 
 Part 2 uses 30 self-contained SaaS incident-triage tasks. The valid live run

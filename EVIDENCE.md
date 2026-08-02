@@ -1,4 +1,4 @@
-# Evidence — the frontier rung on OpenAI
+# Evidence — live routing, budgets, and traces
 
 Recorded **2026-08-01**, against a live `glc_v4` gateway at `http://127.0.0.1:8111`.
 
@@ -15,6 +15,35 @@ worked, except for the header. Every result here is marked `live mode` with the
 `base_url` it used, and was checked.
 
 Related commits: `7064eb9` (S15Code, this repo) and `f6dae43` (glc_v4).
+
+---
+
+## Part 1 assignment floor — valid versioned evidence
+
+Recorded **2026-08-02** against the live gateway and local Jaeger, using
+`proofs/config/incident_triage_latest_20260802/`. Assignment conclusions use
+this pinned snapshot, not the mutable root judge configuration.
+
+| Proof | Mode | Checks | Assignment record |
+|---|---:|---:|---|
+| `p1_cost_per_task` | live | 9/9 | valid Grok 4.5 / GPT-5.6 Sol Part 2 run |
+| `p2_budget_holds` | live | 13/13 | four fresh runs, four Jaeger readbacks |
+| `p3_denial_of_wallet` | live | 19/19 | valid Part 3 run, 663 backend spans |
+| `p4_trace_export` | live | 15/15 | fresh trace `ce2319cda44857f08cca20c3df5ee11e` |
+| `p7_cross_model_ladder` | live | 10/10 | fresh DeepSeek/Gemini/Terra ladder |
+
+The fresh p2 run captured every requested and served tier, exact model, ordered
+event, ledger row, final answer, and trace ID. Its declared, generous, tight,
+and impossible scenarios spent `$0.00006588`, `$0.00360500`, `$0.00010610`, and
+`$0` respectively. The fresh p7 measured a 65.18× top-to-bottom call-cost
+spread. The two fresh Jaeger proofs found no prompt or completion content.
+
+See [PART1_REPORT.md](PART1_REPORT.md) for the full captures, screenshots,
+commands, and the limitation that non-provider span timings are synthesized
+from journal sequence rather than measured timestamps.
+
+The remaining sections below preserve the earlier 2026-08-01 frontier-migration
+audit. They are historical context, not the assignment's current measurement.
 
 ---
 
@@ -179,7 +208,14 @@ allowance, and node ID. See `PART3_REPORT.md` for the full method and limitation
 
 ---
 
-## p1 — cost per resolved task · live · **9/9 PASS**, twice
+## Historical p1 — live harness pass, **invalid for assignment judging**
+
+> These two 2026-08-01 runs used GLM 4.7. Subsequent qualification showed that
+> model could award a fully correct score to a deliberately wrong answer while
+> describing values the answer never contained. The transport, routing, and
+> ledger records remain an audit trail, but their resolution rates, break-even
+> claims, and wrong-choice conclusions are excluded from the assignment. The
+> sole valid p1 measurement is the versioned Grok/Sol Part 2 run.
 
 ```bash
 uv run python proofs/p1_cost_per_task.py --tasks proofs/tasks/mixed.jsonl \
@@ -275,8 +311,8 @@ a third p1 run on the same day would likely exhaust that quota outright.
 
 | repo | command | result |
 |---|---|---|
-| S15Code | `uv run pytest` | **277 passed** |
-| glc_v4 | `uv run pytest` | **475 passed** |
+| S15Code | `uv run pytest -q` | **280 passed**, one dependency warning |
+| glc_v4 | governed non-live suite with coverage | **464 passed, 11 deselected**, 91.06% coverage, one dependency warning |
 | glc_v4 | `uv run ruff format --check .` / `ruff check .` | clean |
 
 Run S15Code's suite with bare `uv run pytest`, never `pytest tests/` — `testpaths`
@@ -308,13 +344,12 @@ that reason, not for completeness.
 
 ---
 
-## Valid evidence spend
+## Evidence spend
 
-Roughly **$0.080** across the probe, valid p3, p7 and both historical p1 runs in
-this file. The four probe calls that discovered the `temperature` rejection cost
-**$0.00** — they failed before generating a token. Part 2's assignment-specific
-answer and judge spend is reported separately in `PART2_REPORT.md`; invalid
-infrastructure attempts are not evidence totals.
+The fresh Part 1 p2, p4, and p7 calls cost **$0.01115532** in total. The reused
+p1 and p3 spend is reported in `PART2_REPORT.md` and `PART3_REPORT.md`; it is not
+double-counted here. The earlier frontier-migration probes and invalid historical
+GLM-judged runs are retained for auditability but are not assignment evidence.
 
 ## What this evidence does not cover
 
@@ -322,6 +357,5 @@ infrastructure attempts are not evidence totals.
   so strategy A is not reproducible run to run. `t07_dilution` failing on frontier
   is one sample, not a property.
 - 12 tasks, one run each. The resolution rates are not a benchmark.
-- `p2`, `p4` and `p6` were not re-run live for this change. `p2` and `p7` pass
-  offline against the new config; `p6`'s cache measurement is unaffected by the
-  frontier rung, which it never touches.
+- `p6` was added after the course's five-proof floor and was not rerun for Part 1.
+  Its cache measurement is independent of the assignment's routing captures.
