@@ -21,6 +21,7 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "proofs"))
 
+from harness import backend_span_events  # noqa: E402
 from p4_trace_export import (  # noqa: E402
     CONTENT_MARKERS,
     backend_hierarchy,
@@ -69,6 +70,19 @@ def _trace():
     }
 
 
+def _refusal_log():
+    return {
+        "timestamp": 2,
+        "fields": [
+            {"key": "event", "value": "budget.refused"},
+            {"key": "s15.node.id", "value": "loop_61"},
+            {"key": "s15.budget.reason", "value": "run call ceiling reached (60/60)"},
+            {"key": "s15.budget.spent", "value": 0.0042},
+            {"key": "s15.budget.remaining", "value": 0.0788},
+        ],
+    }
+
+
 # ── the hierarchy, read from the backend's parent encoding ──────────────────
 
 
@@ -110,6 +124,28 @@ def test_content_that_reached_the_backend_is_reported():
 def test_a_trace_with_no_spans_leaks_nothing_and_counts_nothing():
     counts, wrong, leaks = backend_hierarchy({"spans": [], "processes": {}})
     assert (counts, wrong, leaks) == ({}, [], [])
+
+
+def test_refusal_events_are_read_from_jaegers_span_logs():
+    trace = _trace()
+    trace["spans"][0]["logs"] = [_refusal_log()]
+    assert backend_span_events(trace, "budget.refused") == [
+        {
+            "span": "run r-1",
+            "timestamp": 2,
+            "event": "budget.refused",
+            "s15.node.id": "loop_61",
+            "s15.budget.reason": "run call ceiling reached (60/60)",
+            "s15.budget.spent": 0.0042,
+            "s15.budget.remaining": 0.0788,
+        }
+    ]
+
+
+def test_event_reader_does_not_confuse_other_span_logs_with_refusals():
+    trace = _trace()
+    trace["spans"][0]["logs"] = [_refusal_log()]
+    assert backend_span_events(trace, "budget.decision") == []
 
 
 # ── deciding whether to ask at all ──────────────────────────────────────────

@@ -41,16 +41,19 @@ What is checked:
 
 from __future__ import annotations
 
-import json
-import os
-import re
 import tempfile
-import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 
-from harness import Args, Proof, main, run_task, sync, transport_for
+from harness import (
+    Args,
+    Proof,
+    fetch_trace,
+    main,
+    run_task,
+    sync,
+    trace_query_base,
+    transport_for,
+)
 
 from s15code.telemetry import export_run
 from s15code.telemetry.spans import (
@@ -70,46 +73,10 @@ EXPECTED_PARENT = {"agent_loop": "run", "plan": "agent_loop", "node": "agent_loo
 #: the backend. Checked as substrings so a renamed convention cannot slip past.
 CONTENT_MARKERS = ("input.messages", "output.messages", "prompt", "completion")
 
-#: Jaeger's default UI/query port. Only used to guess a query URL from the OTLP
-#: endpoint's host when the operator did not name one.
-DEFAULT_QUERY_PORT = 16686
-
-
 # --- reading the trace back out of the backend ----------------------------- #
 
 
-def query_base(args: Args) -> str | None:
-    """Where to ask "did it arrive?". Explicit beats derived; derived beats nothing."""
-    explicit = (os.getenv("S15_TRACE_QUERY_URL") or "").strip()
-    if explicit:
-        return explicit.rstrip("/")
-    if not args.otel_endpoint:
-        return None
-    host = re.sub(r"^\w+://", "", args.otel_endpoint).split("/", 1)[0].rsplit(":", 1)[0]
-    return f"http://{host}:{DEFAULT_QUERY_PORT}" if host else None
-
-
-def fetch_trace(base: str, trace_id: str, *, attempts: int = 12, pause: float = 1.0) -> dict:
-    """Poll ``GET {base}/api/traces/{trace_id}`` until the backend has indexed it.
-
-    Ingestion is asynchronous, so a single immediate GET would be a flaky test of a
-    working system. Polling makes the check about arrival rather than about timing.
-    """
-    last = "no attempt made"
-    for _ in range(attempts):
-        try:
-            with urllib.request.urlopen(f"{base}/api/traces/{trace_id}", timeout=5) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
-            data = payload.get("data") or []
-            if data and data[0].get("spans"):
-                return {"ok": True, "trace": data[0], "query": f"{base}/api/traces/{trace_id}"}
-            last = "backend answered with no spans for that id"
-        except urllib.error.URLError as e:
-            last = f"{type(e).__name__}: {e}"
-        except Exception as e:  # pragma: no cover - any backend hiccup is just "not yet"
-            last = f"{type(e).__name__}: {e}"
-        time.sleep(pause)
-    return {"ok": False, "reason": last, "query": f"{base}/api/traces/{trace_id}"}
+query_base = trace_query_base
 
 
 def backend_hierarchy(trace: dict) -> tuple[dict[str, int], list, list]:
@@ -238,7 +205,11 @@ def run(args: Args) -> Proof:
         proof.check("a real trace lands in the backend (skipped: none configured)", True,
                     f"otel_endpoint={args.otel_endpoint or None}, query={base or None}")
     else:
-        found = fetch_trace(base, trace_id)
+        found = fetch_trace(
+            base,
+            trace_id,
+            ready=lambda trace: len(trace.get("spans") or []) >= totals["spans"],
+        )
         proof.fact("backend query", found["query"])
         proof.check("a real trace lands in the backend, fetched back by id", found["ok"],
                     found.get("reason") or f"{len(found['trace']['spans'])} spans returned")

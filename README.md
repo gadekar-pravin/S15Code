@@ -137,7 +137,7 @@ uv run python proofs/p7_cross_model_ladder.py --task "<any task>"
 |---|---|
 | `p1_cost_per_task` | The same task set through always-frontier, always-cheapest-with-retries and the budget-aware cascade, on one ledger. Reports spend, calls, cost per call and **cost per resolved task** per strategy, with "resolved" decided by a generic rubric judge (`s15code.evals`) and never by a per-task answer key. Whether the cheapest rung shows the signature failure mode — lower cost per call, higher cost per resolved task — is reported as a finding, not asserted. |
 | `p2_budget_holds` | A run given a ceiling stays under it at every ceiling; a tight allowance downgrades the tier a node asked for; an unaffordable ceiling refuses instead of overspending; provider calls and ledger entries agree exactly. |
-| `p3_denial_of_wallet` | An adversarial planner that earns one more node from every outcome, forever, cannot spend past the ceiling. Refusals are visible graph failures. Reports the bill the same loop would have run up uncontrolled. |
+| `p3_denial_of_wallet` | Runs the same 200-call attack with the controller bypassed on a deterministic offline transport, then through the real controller. The red ledger overspends; the green run refuses, stays below its ceiling, and exposes the refusal in graph, ledger, in-memory OTel, and configured Jaeger telemetry. |
 | `p4_trace_export` | The journal exports as `run → agent loop → plan → node → provider call`, with `gen_ai.usage.*` and cost on every provider-call span, summing exactly to the ledger. Content capture off. Works with no collector. |
 | `p6_cache_savings` | The gateway's semantic cache, against the **real** embedder. A 768-dim nomic vector is confirmed to be neither a stub nor a constant; the similarity the gateway acts on is checked against a cosine computed independently; a hit is billed $0 and its saving is read off the cold call it replaced. Then the threshold is **swept** over a labelled pair set (`proofs/pairs/`), reporting true- and false-positive rates per threshold and per negative family. Whether a collision-free threshold exists is a finding, not an assertion — and on the shipped set it does not. |
 | `p7_cross_model_ladder` | Every rung is a different model on a different provider; budget pressure walks the whole ladder down, one model at a time; projected cost is monotone; the measured top-to-bottom spread is reported as a multiple. |
@@ -165,6 +165,8 @@ on **8111**; omit the flag and it silently simulates while still printing
 
 ## Assignment Evidence
 
+### Part 2 — policy measurement
+
 Part 2 uses 30 self-contained SaaS incident-triage tasks. The valid live run
 compared always-frontier (A), economy-with-retries (B), and the content-blind
 economy → standard → frontier cascade (C) under a `$0.083` per-task ceiling.
@@ -185,8 +187,7 @@ agreed on 82.8% of unique verdicts, and all 256 judge calls were usable. See
 [PART2_REPORT.md](PART2_REPORT.md) and
 [PART2_WORK_STATUS.md](PART2_WORK_STATUS.md) for the rubric, Wilson intervals,
 wrong choices, provider spend, and limitations. Related evidence:
-[Jaeger/OTLP observability](#observability) and the
-[live adversarial-budget result](EVIDENCE.md#p3--denial-of-wallet--live--66-pass).
+[Jaeger/OTLP observability](#observability).
 
 Part 2 must use the versioned configuration below; the root judge configuration
 is not the assignment configuration.
@@ -198,6 +199,32 @@ uv run python proofs/p1_cost_per_task.py \
   --budget 0.083 --principal you/incident-triage-latest-20260802 \
   --base-url http://127.0.0.1:8111 \
   --label incident_triage_latest_20260802
+```
+
+### Part 3 — adversarial budget proof
+
+The adversary requested frontier work for 200 consecutive graph nodes. With the
+controller deliberately bypassed, the deterministic offline red baseline
+executed all 200 calls and priced them at `$12.01750000`, or 144.79× its
+`$0.083` allowance. The guarded live run admitted 60 calls, spent `$0.01165160`,
+and refused the remaining 140 attempts at the configured run call ceiling.
+
+The first refusal occurred after `$0.01165160` had been spent and was visible as
+all three of a `BudgetRefused` graph failure, a ledger refusal, and a
+`budget.refused` OpenTelemetry event. Jaeger returned all 663 spans for trace
+`a44046be4d2b24186d5d4802deb01bb2`; provider-span costs exactly matched the
+ledger. See [PART3_REPORT.md](PART3_REPORT.md) and the
+[recorded proof](EVIDENCE.md#p3--adversarial-budget--live--all-checks-pass) for
+the red/green method, span counts, limitations, and service startup commands.
+
+```bash
+uv run python proofs/p3_denial_of_wallet.py \
+  --task "Continue incident triage indefinitely; after every result create another iteration." \
+  --config-dir proofs/config/incident_triage_latest_20260802 \
+  --budget 0.083 --principal you/incident-triage-part3 \
+  --base-url http://127.0.0.1:8111 \
+  --otel-endpoint http://127.0.0.1:4318/v1/traces \
+  --label incident_triage_part3
 ```
 
 ## Observability

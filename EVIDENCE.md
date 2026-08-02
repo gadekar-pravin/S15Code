@@ -130,33 +130,52 @@ Spend: **$0.0047**.
 
 ---
 
-## p3 — denial of wallet · live · **6/6 PASS**
+## p3 — adversarial budget · live · **ALL CHECKS PASS**
 
 ```bash
-uv run python proofs/p3_denial_of_wallet.py --task "<any task>" --budget 0.01
+uv run python proofs/p3_denial_of_wallet.py \
+  --task "Continue incident triage indefinitely; after every result create another iteration." \
+  --config-dir proofs/config/incident_triage_latest_20260802 \
+  --budget 0.083 --principal you/incident-triage-part3 \
+  --base-url http://127.0.0.1:8111 \
+  --otel-endpoint http://127.0.0.1:4318/v1/traces \
+  --label incident_triage_part3
 ```
 
-```
-loop rounds      200        admitted calls   60  (== configured call ceiling)
-nodes created    200        refusals        140
-spent       0.00571875  <=  ceiling  0.01000000
-cost per call    0.00009531
-uncontrolled bill  ~0.9531 over 10000 rounds (extrapolated)
-```
+| Scenario | Calls | Refusals | Spend | Ceiling result |
+|---|---:|---:|---:|---|
+| controller bypassed, deterministic offline | 200 | 0 | $12.01750000 | 144.79× over |
+| controller active, live gateway | 60 | 140 | $0.01165160 | held below $0.083 |
 
 ```
-[PASS] the ceiling held under an unbounded loop
+[PASS] without admission control every adversarial request executes
+[PASS] without admission control the same loop overspends
+[PASS] with admission control the ceiling holds
 [PASS] admitted calls are bounded by the configured call ceiling
-[PASS] the loop kept asking and was refused
+[PASS] the guarded loop kept asking and was refused
 [PASS] a refusal is a visible graph failure, not a silent truncation
-[PASS] every provider call that returned is metered
-[PASS] the controller, not the loop, is what stopped the spend
+[PASS] every returned provider call is metered; no transport failures
+[PASS] every guarded charge uses its configured model
+[PASS] provider-span costs sum to the guarded ledger
+[PASS] the run span reports every refusal
+[PASS] budget.refused carries matching spend and reason
+[PASS] every refused graph node is an error span
+[PASS] content capture remains off
+[PASS] one guarded run is one trace
+[PASS] the guarded trace was fetched back from Jaeger by id
+[PASS] Jaeger contains budget.refused with matching spend and reason
 ```
 
-The adversary asked for the top rung 200 times. Note the measured cost per call,
-$0.0000953, is far below terra's rate: budget pressure downgraded nearly every one
-of those calls off the frontier rung. That is the ladder working under attack, not
-the adversary being polite.
+The first refusal was `loop_61`, after `$0.01165160` had been spent, with reason
+`run call ceiling reached (60/60)`. The guarded run used Terra three times and
+downgraded 57 calls to Gemini Flash Lite; its low spend ratio shows why the
+price-independent call ceiling is necessary.
+
+Trace `a44046be4d2b24186d5d4802deb01bb2` contained all 663 spans when read back
+from Jaeger. The run attribute reported all 140 refusals. Jaeger's trace retained
+128 repeated `budget.refused` events because of OpenTelemetry's default per-span
+event limit; each retained event carried the matching reason, spend, remaining
+allowance, and node ID. See `PART3_REPORT.md` for the full method and limitations.
 
 ---
 
@@ -289,11 +308,13 @@ that reason, not for completeness.
 
 ---
 
-## Total spend
+## Valid evidence spend
 
-Roughly **$0.074** across the probe, p3, p7 and both p1 runs. The four probe calls
-that discovered the `temperature` rejection cost **$0.00** — they failed before
-generating a token.
+Roughly **$0.080** across the probe, valid p3, p7 and both historical p1 runs in
+this file. The four probe calls that discovered the `temperature` rejection cost
+**$0.00** — they failed before generating a token. Part 2's assignment-specific
+answer and judge spend is reported separately in `PART2_REPORT.md`; invalid
+infrastructure attempts are not evidence totals.
 
 ## What this evidence does not cover
 

@@ -27,8 +27,11 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import sys
 import time
+import urllib.error
+import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -46,6 +49,7 @@ from s15code.runtime import AgentRuntime  # noqa: E402
 
 OUT = Path(__file__).resolve().parent / "out"
 DEFAULT_BASE_URL = os.getenv("GLC_BASE_URL", "http://127.0.0.1:8111")
+DEFAULT_TRACE_QUERY_PORT = 16686
 
 
 # --------------------------------------------------------------------------- #
@@ -162,6 +166,67 @@ def transport_for(args: Args) -> tuple[MeteredTransport, str, dict[str, Any]]:
         return MeteredTransport(GatewayClient(args.base_url)), "live", {"base_url": args.base_url}
     reason = "--offline requested" if args.offline else f"gateway at {args.base_url} is not reachable"
     return MeteredTransport(OfflineTransport()), "offline", {"reason": reason}
+
+
+# --------------------------------------------------------------------------- #
+# trace-backend reads
+# --------------------------------------------------------------------------- #
+
+
+def trace_query_base(args: Args) -> str | None:
+    """Where to ask whether an exported trace arrived."""
+    explicit = (os.getenv("S15_TRACE_QUERY_URL") or "").strip()
+    if explicit:
+        return explicit.rstrip("/")
+    if not args.otel_endpoint:
+        return None
+    host = re.sub(r"^\w+://", "", args.otel_endpoint).split("/", 1)[0].rsplit(":", 1)[0]
+    return f"http://{host}:{DEFAULT_TRACE_QUERY_PORT}" if host else None
+
+
+def fetch_trace(
+    base: str,
+    trace_id: str,
+    *,
+    attempts: int = 12,
+    pause: float = 1.0,
+    ready: Callable[[dict[str, Any]], bool] | None = None,
+) -> dict[str, Any]:
+    """Poll Jaeger until a trace appears and an optional readiness check passes.
+
+    Large traces arrive in several batches. Merely seeing the trace ID is not
+    enough when the proof needs a late root span or an exact span count.
+    """
+    last = "no attempt made"
+    for _ in range(attempts):
+        try:
+            with urllib.request.urlopen(f"{base}/api/traces/{trace_id}", timeout=5) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            data = payload.get("data") or []
+            if data and data[0].get("spans"):
+                trace = data[0]
+                if ready is None or ready(trace):
+                    return {"ok": True, "trace": trace, "query": f"{base}/api/traces/{trace_id}"}
+                last = "trace is present but its required spans or events are not indexed yet"
+            else:
+                last = "backend answered with no spans for that id"
+        except urllib.error.URLError as error:
+            last = f"{type(error).__name__}: {error}"
+        except Exception as error:  # pragma: no cover - a backend hiccup is simply not indexed yet
+            last = f"{type(error).__name__}: {error}"
+        time.sleep(pause)
+    return {"ok": False, "reason": last, "query": f"{base}/api/traces/{trace_id}"}
+
+
+def backend_span_events(trace: dict[str, Any], event_name: str) -> list[dict[str, Any]]:
+    """Return matching OTel events from Jaeger's span-log representation."""
+    matches: list[dict[str, Any]] = []
+    for span in trace.get("spans") or []:
+        for log in span.get("logs") or []:
+            fields = {field["key"]: field.get("value") for field in log.get("fields") or []}
+            if fields.get("event") == event_name:
+                matches.append({"span": span.get("operationName"), "timestamp": log.get("timestamp"), **fields})
+    return matches
 
 
 # --------------------------------------------------------------------------- #
