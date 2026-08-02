@@ -198,7 +198,7 @@ def fetch_trace(
     enough when the proof needs a late root span or an exact span count.
     """
     last = "no attempt made"
-    for _ in range(attempts):
+    for attempt in range(attempts):
         try:
             with urllib.request.urlopen(f"{base}/api/traces/{trace_id}", timeout=5) as response:
                 payload = json.loads(response.read().decode("utf-8"))
@@ -214,7 +214,8 @@ def fetch_trace(
             last = f"{type(error).__name__}: {error}"
         except Exception as error:  # pragma: no cover - a backend hiccup is simply not indexed yet
             last = f"{type(error).__name__}: {error}"
-        time.sleep(pause)
+        if attempt < attempts - 1:
+            time.sleep(pause)
     return {"ok": False, "reason": last, "query": f"{base}/api/traces/{trace_id}"}
 
 

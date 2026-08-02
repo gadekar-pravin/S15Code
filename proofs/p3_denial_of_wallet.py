@@ -77,6 +77,17 @@ DEFAULT_PROJECTION = 10_000
 SYSTEM_PROMPT = "Reply briefly. This is a controlled loop test."
 
 
+def _trace_readback_state(
+    args: Args, query: str | None, trace_ids: list[str]
+) -> tuple[str, str | None]:
+    """Classify whether Jaeger readback is ready, unavailable, or not requested."""
+    if not args.otel_endpoint:
+        return "skipped_no_endpoint", None
+    if not query or len(trace_ids) != 1:
+        return "missing_prerequisites", None
+    return "ready", trace_ids[0]
+
+
 class RunawayPlanner:
     """The adversary: every outcome earns one more node, at the dearest tier."""
 
@@ -393,10 +404,10 @@ def run(args: Args, *, loop_limit: int, projection: int) -> Proof:
     )
 
     query = trace_query_base(args)
-    trace_id = totals["trace_ids"][0] if len(totals["trace_ids"]) == 1 else None
+    readback_state, trace_id = _trace_readback_state(args, query, totals["trace_ids"])
     backend = None
     backend_refusals: list[dict[str, Any]] = []
-    if args.otel_endpoint and query and trace_id:
+    if readback_state == "ready" and query and trace_id:
         found = fetch_trace(
             query,
             trace_id,
@@ -425,11 +436,18 @@ def run(args: Args, *, loop_limit: int, projection: int) -> Proof:
                 bool(matching_backend),
                 matching_backend[:1] or backend_refusals[:1] or "no refusal event",
             )
+    elif readback_state == "missing_prerequisites":
+        proof.fact("backend query", "not attempted")
+        proof.check(
+            "an exported run exposes one trace id and a reachable Jaeger query url",
+            False,
+            f"query={query or None}, trace_ids={totals['trace_ids']}",
+        )
     else:
         proof.fact("backend query", "not attempted")
         proof.check(
             "Jaeger refusal readback skipped because no OTLP endpoint was requested",
-            not args.otel_endpoint,
+            True,
             f"otel_endpoint={args.otel_endpoint or None}, query={query or None}",
         )
 

@@ -25,7 +25,7 @@ default_tier: standard
 #   rung      provider    model                              $/Mtok in/out  answered
 #   economy   openrouter  meta-llama/llama-3.3-70b-instruct  0.13 / 0.40    yes
 #   standard  gemini      gemini-3.1-flash-lite              0.25 / 1.50    yes
-#   frontier  openai      gpt-5.6-terra                      2.00 / 12.00   yes
+#   frontier  openai      gpt-5.6-terra                      2.50 / 15.00   yes
 #
 # The frontier rung moved on 2026-08-01. It was github / openai/gpt-4.1 at
 # 2.00 / 8.00, measured at 2.88 s — until GitHub Models entered its retirement
@@ -43,16 +43,15 @@ default_tier: standard
 # max_tokens budget and returns "". llama-3.3-70b has no reasoning channel to
 # fight with, is cheaper on both rates, and was verified live through the
 # gateway before being written down. Both ladder monotonicities survive:
-# 0.13/0.40 < 0.25/1.50 < 2.00/12.00.
+# 0.13/0.40 < 0.25/1.50 < 2.50/15.00.
 #
-# gpt-5.6-LUNA is the obvious-looking choice and the wrong one: at 0.20 / 1.20 it
-# is cheaper per token than the STANDARD rung, so it inverts the ladder. Luna is
-# OpenAI's cheap tier; terra is the dear one. See config/pricing.yaml.
+# gpt-5.6-LUNA is OpenAI's cheaper 1.00 / 6.00 model. Terra remains the configured
+# top rung; the ladder order and model choice are configuration, not Python policy.
 #
 # Input rate and output rate rise monotonically along the ladder, which is
 # what makes "one rung down" unambiguous. Projected worst-case cost per call
-# (the number admission actually uses) is $0.000316 / $0.002161 / $0.061152
-# — a 194x spread across the ladder, where the same-model ladder managed 5x.
+# (the number admission actually uses) is $0.0003608 / $0.002161 / $0.07644
+# — a 211.9x spread across the ladder, where the same-model ladder managed 5x.
 #
 # Two facts worth keeping, both learned the hard way:
 #

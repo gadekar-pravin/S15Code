@@ -61,34 +61,31 @@ The rung is now `openai / gpt-5.6-terra`, reached through a new OpenAI provider 
 glc_v4 — `openai` was previously only ever a *vendor prefix on someone else's model
 name* in that repo (`openai/gpt-oss-120b` is served by Groq), never a provider.
 
-### The rung is terra, not luna
+### Current OpenAI list rates
 
 | model | input $/Mtok | output $/Mtok |
 |---|---|---|
-| `gpt-5.6-luna` | 0.20 | 1.20 |
-| **`gpt-5.6-terra`** | **2.00** | **12.00** |
+| `gpt-5.6-luna` | 1.00 | 6.00 |
+| **`gpt-5.6-terra`** | **2.50** | **15.00** |
 | `gpt-5.6-sol` | 5.00 | 30.00 |
 
-Luna is OpenAI's *cheap* tier: at 0.20 / 1.20 it is cheaper per token than the
-standard rung (`gemini-3.1-flash-lite`, 0.25 / 1.50), so it inverts the ladder and
-fails `test_rates_themselves_rise_along_the_ladder`. Terra is the natural successor
-to gpt-4.1's 2.00 / 8.00.
-
-Both were carrying **launch** prices before this change; OpenAI cut luna 80% and
-terra 20% on 2026-07-30. Sol was not cut.
+These are OpenAI's standard API list prices, checked on 2026-08-02 against the
+[official model page](https://developers.openai.com/api/docs/models/gpt-5.6-terra).
+The pinned incident-triage configuration already carried Terra's correct rate;
+the stale root configuration was corrected to match it.
 
 ### The resolved ladder
 
 Printed from `config/`, not asserted by hand:
 
-```
+```text
 rung       provider  model                  $/Mtok in/out   projected $/call
-economy    groq      openai/gpt-oss-120b      0.15 /  0.75      0.00056400
+economy    openrouter meta-llama/llama-3.3-70b-instruct  0.13 /  0.40  0.00036080
 standard   gemini    gemini-3.1-flash-lite    0.25 /  1.50      0.00216100
-frontier   openai    gpt-5.6-terra            2.00 / 12.00      0.06115200
+frontier   openai    gpt-5.6-terra            2.50 / 15.00      0.07644000
 ```
 
-Monotone in both rates and projections; spread **108.4x**, up from 79x.
+Monotone in both rates and projections; spread **211.9x**.
 
 ---
 
@@ -120,19 +117,21 @@ reasoning channel eats its output budget.
 |---|---|
 | latency | 2.23 s (512-token call, comparable to the other rungs' measurements) |
 | tokens | 29 in / 110 out |
-| reference cost | $0.001378 |
+| reference cost | $0.0017225 at the current OpenAI list rate |
 | `reasoning_effort` | `low` and `high` accepted and applied; `off` correctly emits nothing |
 
 ---
 
-## p7 — the cross-model ladder · live · **10/10 PASS**
+## Historical p7 — 2026-08-01 cross-model ladder · live · **10/10 PASS**
 
 ```bash
 uv run python proofs/p7_cross_model_ladder.py --task "<any task>"
 ```
 
-`live mode`, `base_url http://127.0.0.1:8111`, budget 0.05. This is the proof that
-exists for exactly this change.
+`live mode`, `base_url http://127.0.0.1:8111`, budget 0.05. This output predates
+the 2026-08-02 economy-rung move and used the then-configured Terra rate. Running
+the command now exercises the current OpenRouter economy rung and official OpenAI
+list price, so it does not reproduce the exact historical rows below.
 
 ```
 rung economy    groq     / openai/gpt-oss-120b     charged 0.00028635   99in/362out
@@ -225,9 +224,9 @@ uv run python proofs/p1_cost_per_task.py --tasks proofs/tasks/mixed.jsonl \
   --base-url http://127.0.0.1:8111
 ```
 
-> **`--base-url` is not optional.** p1 defaults to port **8112**; the gateway is on
-> **8111**. Omit it and p1 silently simulates and still prints `ALL CHECKS PASSED`.
-> The first attempt at this run did exactly that and its numbers were discarded.
+> At the time of these historical runs, p1 defaulted to port **8112** while the
+> gateway was on **8111**. The first attempt silently simulated and was discarded.
+> The current p1 default is aligned with the gateway on **8111**.
 
 Two runs, because they answer different questions. 12 tasks from
 `proofs/tasks/mixed.jsonl`, judged by `cerebras/zai-glm-4.7` and
@@ -235,8 +234,8 @@ Two runs, because they answer different questions. 12 tasks from
 
 ### Run 1 — shipped default, `--budget 0.05`
 
-**The frontier rung is deliberately unreachable here.** With `reserve_fraction: 0.2`
-the usable allowance is $0.040, below frontier's $0.061152 projection, so
+**The frontier rung was deliberately unreachable here.** With `reserve_fraction: 0.2`
+the usable allowance was $0.040, below the then-configured $0.061152 projection, so
 "always-frontier" is downgraded to `standard` on every task. This is the budget
 guard working as designed — and it predates this change, since the retired gpt-4.1
 projected $0.044768 and was also above the line.
@@ -314,7 +313,7 @@ a third p1 run on the same day would likely exhaust that quota outright.
 
 | repo | command | result |
 |---|---|---|
-| S15Code | `uv run pytest -q` | **280 passed**, one dependency warning |
+| S15Code | `uv run pytest -q` | **287 passed**, one dependency warning |
 | glc_v4 | governed non-live suite with coverage | **464 passed, 11 deselected**, 91.06% coverage, one dependency warning |
 | glc_v4 | `uv run ruff format --check .` / `ruff check .` | clean |
 

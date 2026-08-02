@@ -173,9 +173,12 @@ def test_a_grpc_endpoint_still_yields_a_ui_host(monkeypatch):
     assert query_base(SimpleNamespace(otel_endpoint="127.0.0.1:4317")) == "http://127.0.0.1:16686"
 
 
-def test_an_unreachable_backend_reports_rather_than_raises():
-    """Nothing listens on port 1, and the proof must survive that with a reason."""
-    found = fetch_trace("http://127.0.0.1:1", "f" * 32, attempts=1, pause=0)
+def test_an_unreachable_backend_sleeps_only_between_attempts(monkeypatch):
+    """Nothing listens on port 1, and the proof must survive without a final sleep."""
+    sleeps = []
+    monkeypatch.setattr("harness.time.sleep", sleeps.append)
+    found = fetch_trace("http://127.0.0.1:1", "f" * 32, attempts=3, pause=0.25)
     assert found["ok"] is False
     assert found["reason"]
     assert found["query"].endswith("f" * 32)
+    assert sleeps == [0.25, 0.25]

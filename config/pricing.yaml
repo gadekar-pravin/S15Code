@@ -89,26 +89,18 @@ models:
   claude-haiku-4-5: {input: 1.00, output: 5.00}
   claude-sonnet-5: {input: 3.00, output: 15.00}
   claude-opus-5: {input: 5.00, output: 25.00}
-  # OpenAI. Rates are as of the 2026-07-30 cut, which took luna down 80% and
-  # terra down 20%; sol was not cut. Two wrong numbers circulate widely and both
-  # read as plausible: the launch prices this file used to carry (luna 1.00/6.00,
-  # terra 2.50/15.00) and OpenRouter's 0.10/0.60 luna, which is a reseller promo
-  # rather than OpenAI list. Check the date before "restoring" either.
-  #
-  # Note luna is CHEAPER PER TOKEN than the standard rung, so it cannot be the
-  # frontier rung without inverting the ladder — it is OpenAI's cheap tier, not
-  # its dear one. That is what `test_rates_themselves_rise_along_the_ladder`
-  # would catch.
-  gpt-5.6-luna: {input: 0.20, output: 1.20}
+  # OpenAI standard API list prices checked 2026-08-02. OpenRouter's lower luna
+  # rate is a reseller price, not the OpenAI list price used by this gateway.
+  gpt-5.6-luna: {input: 1.00, output: 6.00}
   # LADDER rung 3 (frontier), and the most expensive model this gateway reaches.
-  # MEASURED: 29 in / 110 out, $0.001378, 2232 ms, at max_tokens 512.
+  # MEASURED: 29 in / 110 out, $0.0017225, 2232 ms, at max_tokens 512.
   # It does NOT think by default, so unlike the economy rung it needs no
   # `reasoning: "off"` — and it rejects `temperature: 0` outright.
   gpt-5.6-terra:
-    input: 2.00
-    output: 12.00
+    input: 2.50
+    output: 15.00
     measured_latency_ms: 2232
-    measured_reference_usd: 0.001378
+    measured_reference_usd: 0.0017225
     measured_non_empty: true
   gpt-5.6-sol: {input: 5.00, output: 30.00}
   # Local inference costs nothing per token.

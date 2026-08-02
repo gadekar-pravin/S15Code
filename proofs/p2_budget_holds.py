@@ -60,6 +60,33 @@ async def _all_scenarios(args, scenarios, transport, workspace) -> dict[str, dic
     return runs
 
 
+def _selection_rows(
+    charges: list[dict[str, Any]], refusals: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Render charged routing decisions followed by every refusal."""
+    return [
+        {
+            "node_id": row.get("node_id"),
+            "requested_tier": row.get("requested_tier"),
+            "served_tier": row.get("tier"),
+            "provider": row.get("provider"),
+            "model": row.get("model"),
+            "decision": row.get("decision"),
+        }
+        for row in charges
+    ] + [
+        {
+            "node_id": row.get("node_id"),
+            "requested_tier": row.get("requested_tier"),
+            "served_tier": None,
+            "provider": None,
+            "model": None,
+            "decision": row.get("action", "refuse"),
+        }
+        for row in refusals
+    ]
+
+
 def _capture_run(args: Args, label: str, raw: dict[str, Any]) -> dict[str, Any]:
     """Turn one scenario into the complete, reviewable Part 1 evidence record."""
     outcome = raw["outcome"]
@@ -92,29 +119,7 @@ def _capture_run(args: Args, label: str, raw: dict[str, Any]) -> dict[str, Any]:
         for row in [*charges, *refusals]
         if row.get("requested_tier")
     }
-    selections = [
-        {
-            "node_id": row.get("node_id"),
-            "requested_tier": row.get("requested_tier"),
-            "served_tier": row.get("tier"),
-            "provider": row.get("provider"),
-            "model": row.get("model"),
-            "decision": row.get("decision"),
-        }
-        for row in charges
-    ]
-    if not selections:
-        selections = [
-            {
-                "node_id": row.get("node_id"),
-                "requested_tier": row.get("requested_tier"),
-                "served_tier": None,
-                "provider": None,
-                "model": None,
-                "decision": row.get("action", "refuse"),
-            }
-            for row in refusals
-        ]
+    selections = _selection_rows(charges, refusals)
 
     return {
         "label": label,

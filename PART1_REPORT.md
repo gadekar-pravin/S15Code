@@ -22,7 +22,7 @@ Both code suites also passed:
 
 | Repository | Command | Result |
 |---|---|---|
-| S15Code | `uv run pytest -q` | 280 passed, one dependency warning |
+| S15Code | `uv run pytest -q` | 287 passed, one dependency warning |
 | `glc_v4` | governed non-live pytest suite with coverage | 464 passed, 11 deselected, 91.06% coverage, one dependency warning |
 | S15Code | `uv run ruff check .` | clean |
 | `glc_v4` | `uv run ruff check .` / `ruff format --check .` | clean / 261 files formatted |

@@ -23,6 +23,7 @@ from p1_cost_per_task import (  # noqa: E402
     SimulatedGateway,
     break_even_resolution_rate,
     finding,
+    parse_args,
     start_tier,
     strategies_for,
     summarise,
@@ -282,3 +283,11 @@ async def test_the_offline_stand_in_makes_a_bigger_rung_answer_more_tasks():
     assert sufficient(small) < sufficient(large)
     # And it respects the rung's output ceiling, so the ledger arithmetic is real.
     assert all(reply["output_tokens"] <= 300 for reply in small)
+
+
+def test_p1_uses_the_shared_gateway_default_and_preserves_an_explicit_override():
+    from harness import DEFAULT_BASE_URL
+
+    assert parse_args([]).base_url == DEFAULT_BASE_URL
+    explicit = "http://gateway.example:9000"
+    assert parse_args(["--base-url", explicit]).base_url == explicit

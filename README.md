@@ -159,15 +159,14 @@ Useful flags: `--offline`, `--respond-as ui`, `--principal tenant/project/user`,
 **Recorded results live in [EVIDENCE.md](EVIDENCE.md)** — mode, gateway URL, budget
 and every check line for the runs behind the current ladder, with the commands to
 regenerate them. `proofs/out/` stays gitignored: those artefacts carry per-call
-ledger rows. Note `p1` defaults to `--base-url` port **8112** while the gateway is
-on **8111**; omit the flag and it silently simulates while still printing
-`ALL CHECKS PASSED`.
+ledger rows. All proofs, including `p1`, default to the gateway's port **8111**;
+an explicit `--base-url` or `GLC_BASE_URL` still overrides it.
 
 ## Assignment Evidence
 
 ### Part 1 — reproduced floor
 
-Both repositories passed their governed suites: S15Code reported 280 tests, and
+Both repositories passed their governed suites: S15Code reported 287 tests, and
 `glc_v4` reported 464 passed, 11 deselected, and 91.06% coverage. The five
 course-required proofs (`p1`, `p2`, `p3`, `p4`, and `p7`) all ran live and passed;
 the valid Part 2 p1 and Part 3 p3 runs were reused, while p2, p4, and p7 were run
